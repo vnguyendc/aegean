@@ -2,6 +2,11 @@
 
 A browser city builder inspired by Ancient Greece. Establish an island settlement, produce goods, supply your citizens, and grow a prosperous polis. Its island, economy, and progression are fictional rather than a historical simulation.
 
+## Documentation
+
+- [Game and feature guide](docs/GAME_GUIDE.md)
+- [Code and bug review](docs/CODE_REVIEW.md)
+
 ## Run locally
 
 ```sh
