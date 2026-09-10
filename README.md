@@ -1,42 +1,51 @@
-# Aegean
+# Aegean · Archipelago Edition
 
-A browser city builder inspired by Ancient Greece. Establish an island settlement, produce goods, supply your citizens, and grow a prosperous polis. Its island, economy, and progression are fictional rather than a historical simulation.
+An original single-player Ancient Greece city builder for the browser. Choose a ruler, grow a society from Settlers to Aristocrats, research technologies, honor a patron deity, and unite a league of islands through production, colonization, and diplomacy.
 
-## Documentation
-
-- [Game and feature guide](docs/GAME_GUIDE.md)
-- [Code and bug review](docs/CODE_REVIEW.md)
-
-## Run locally
+## Play locally
 
 ```sh
-npm install
+npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite. For a production bundle, run `npm run build`; `npm run preview` serves that bundle locally.
+Open the URL printed by Vite. `npm run build` creates the static bundle in `dist/`; `npm run preview` serves it locally.
 
-## Play
+## Features
 
-Select a building from the construction menu and click a valid tile to place it. Production runs every eight simulated seconds: farms supply grain, bakeries turn grain into bread, and olive groves and presses produce oil. Citizens consume food and pay taxes; additional homes provide room for arrivals. Complete the four chapters by building, producing, and trading, then continue growing your island.
+- Four rulers with different civic, military, maritime, and trading perks.
+- Three difficulty levels and reproducible seeded worlds: seven islands, each 32 × 32, 40 × 40, or 48 × 48 tiles.
+- Two rival leagues that expand, gain power, levy weaker empires, and negotiate trade pacts and colony transfers.
+- Twenty-three building types, fifteen resources, regional production bonuses, and timed settling expeditions.
+- Three citizen tiers with household upgrades, recurring needs, and distinct architecture.
+- Nine technologies with prerequisites, four patron deities, and three stages of religious development.
+- Eight chapters leading to a great monument and victory, followed by free play.
+- Isometric landscape art, camera controls, local saving, legacy-save migration, and protection against stale-tab saves.
 
-Roads are decorative in this version. Production, food, and civic bonuses apply across the island without road connections or service radii. The harbor trade menu buys and sells batches of ten goods.
+Your owned islands share one inventory. Production runs everywhere you own, while homes and civic services remain local to each island. Roads are decorative and cargo transport is abstracted. Rival competition uses strategic power, economic pressure, and diplomacy; this edition has no tactical battles.
 
-Use the pause and speed controls to manage time. Save from the toolbar before closing the game. Saves stay in this browser's local storage; there is no account or cloud synchronization. Clearing site data removes the saved settlement.
+## Getting started
+
+Build a third home and a bakery, keep food supplied, and claim chapter rewards. Agoras generate knowledge for the research tree. Open **Civilization** to research technologies, inspect citizen needs, upgrade full households, and choose a patron. Research **Navigation**, build a coastal shipyard, then use **Archipelago** to send settlers to unclaimed shores. Close dialogs and let simulation time advance for expeditions to arrive.
 
 | Control | Action |
 | --- | --- |
 | Drag the map | Pan |
-| Mouse wheel or zoom buttons | Zoom |
-| `Home` | Center the island |
-| `Space` | Pause or resume when the map has focus |
+| Mouse wheel / zoom buttons | Zoom |
+| `Home` | Fit the island in view |
+| `Space` outside buttons / pause button | Pause or resume |
 | `Esc` | Cancel construction or close a dialog |
-| `G` | Toggle the building grid |
+| `G` | Toggle the grid |
+| `M` / Aegean wordmark | Open the archipelago |
 | `1` / `2` / `3` / `4` | Select home / road / woodcutter / farm |
 
-Progress also autosaves every 15 seconds and after building or trading. Open help to start a new island; confirm only when you want to replace the current save.
+Saves stay in this browser and site origin, including the port. Save manually with the toolbar; actions also save progress and autosave runs every fifteen seconds. A stale tab pauses and asks to load the latest campaign. Starting a new campaign replaces the current v2 save after submitting setup. There is no cloud account or offline progress.
 
-## Verify
+## Documentation and checks
+
+- [Game and feature guide](docs/GAME_GUIDE.md)
+- [Archived V0 game guide](docs/GAME_GUIDE_V0.md)
+- [Code review and resolution record](docs/CODE_REVIEW.md)
 
 ```sh
 npm test
@@ -44,4 +53,10 @@ npm run test:browser
 npm run build
 ```
 
-Browser tests use the installed Google Chrome application and start the Vite development server automatically on port 5173. Playwright retains a trace and screenshot when a browser test fails.
+Browser tests use installed Google Chrome and an isolated browser context. They start or reuse Vite on port 5173 by default. To use another test origin:
+
+```sh
+AEGEAN_BASE_URL=http://127.0.0.1:5174 npm run test:browser
+```
+
+The game uses JavaScript modules, Canvas 2D, HTML/CSS, and Vite. Graphics are drawn in code; Google Fonts have local fallbacks. No backend is required. The setting, economy, and ruler bonuses are fictional game systems inspired by Ancient Greece.

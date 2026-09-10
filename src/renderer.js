@@ -1,10 +1,8 @@
 import { getTile, BUILDINGS } from './simulation.js';
 
-const SIZE = 24;
 const TW = 76;
 const TH = 38;
 const RISE = 13;
-const CENTER = (SIZE - 1) / 2;
 const TAU = Math.PI * 2;
 
 function random(x, y = 0, n = 0) {
@@ -37,15 +35,6 @@ function ellipse(ctx, x, y, rx, ry, color) {
 
 function diamond(ctx, x, y, w, h, fill, stroke, width) {
   polygon(ctx, [[x, y - h], [x + w, y], [x, y + h], [x - w, y]], fill, stroke, width);
-}
-
-function worldPoint(x, y) {
-  return { x: (x - y) * TW / 2, y: (x + y - CENTER * 2) * TH / 2 - RISE };
-}
-
-function tileAt(x, y) {
-  if (x < 0 || y < 0 || x >= SIZE || y >= SIZE) return { terrain: 'water', buildable: false };
-  return getTile(x, y) || { terrain: 'water', buildable: false };
 }
 
 function block(ctx, x, y, w, d, h, top = '#eee4cb', left = '#ede4ce', right = '#b7b7a3') {
@@ -128,6 +117,48 @@ function house(ctx, x, y, variation = 0, scale = 1) {
   if (variation % 3 === 1) {
     polygon(ctx, [[-18, -7], [-6, -1], [-8, -6], [-20, -12]], '#a6babb');
     line(ctx, [[-18, -7], [-18, 2]], '#806951', 1);
+  }
+  ctx.restore();
+}
+
+function residence(ctx, x, y, tier, variation) {
+  if (tier < 2) { house(ctx, x, y, variation); return; }
+  ctx.save(); ctx.translate(x, y);
+  const villa = tier >= 3;
+  diamond(ctx, 0, 3, 30, 15, villa ? '#d0ba8e' : '#c6c3a3');
+  block(ctx, 0, -6, 23, 11, villa ? 35 : 32, '#fcf2d9', '#f6efd9', '#cbd1bc');
+  for (const side of ['left', 'right']) {
+    for (const u of [.18, .62]) {
+      facade(ctx, 0, -6, 23, 11, 26, side, u, .2, 7, '#618f92');
+      facade(ctx, 0, -6, 23, 11, 12, side, u, .2, 8, '#446f77');
+    }
+  }
+  roof(ctx, 0, villa ? -42 : -39, 26, 13, 10, villa ? '#b66b47' : '#c07c59');
+  if (villa) {
+    // An open peristyle frames the tiled courtyard and its small reflecting pool.
+    diamond(ctx, 0, 10, 20, 9, '#d1a272', '#eee0ba', 1.2);
+    diamond(ctx, 0, 10, 9, 4, '#6caaa4', '#e8ddbc', 2);
+    for (const side of [-1, 1]) for (let i = 0; i < 3; i++) {
+      const px = side * (23 - i * 7), py = 5 + i * 3.5;
+      ellipse(ctx, px, py, 2.6, 1.3, '#e6dfc4');
+      line(ctx, [[px, py - 1], [px, py - 20]], '#faf0d5', 3.2);
+      line(ctx, [[px + 1, py - 2], [px + 1, py - 19]], '#bbc5b18a', .7);
+      ellipse(ctx, px, py - 20, 3.1, 1.4, '#f4e5c6');
+    }
+    line(ctx, [[-24, -16], [-9, -8]], '#e2d3b0', 5);
+    line(ctx, [[24, -16], [9, -8]], '#c7c9ac', 5);
+    line(ctx, [[-24, -18], [-9, -10]], '#bd7852', 3);
+    line(ctx, [[24, -18], [9, -10]], '#bd7852', 3);
+    pot(ctx, -26, 9, .9); pot(ctx, 26, 9, .9);
+  } else {
+    diamond(ctx, 4, 10, 16, 7, '#ded4b5');
+    block(ctx, 16, 1, 10, 5, 14, '#e8e0c6', '#f6ecd3', '#c7cdb7');
+    roof(ctx, 16, -14, 12, 6, 5, '#c68059');
+    polygon(ctx, [[-24, -4], [-4, 6], [-2, -1], [-22, -11]], '#619caa');
+    polygon(ctx, [[-24, -4], [-4, 6], [-4, 9], [-24, -1]], '#407d8d');
+    line(ctx, [[-24, -3], [-24, 8]], '#957b55', 1.2);
+    line(ctx, [[-4, 7], [-4, 15]], '#957b55', 1.2);
+    pot(ctx, 6, 13, 1); pot(ctx, 25, 6, .9);
   }
   ctx.restore();
 }
@@ -255,6 +286,147 @@ function workshop(ctx, type, x, y) {
   }
 }
 
+function vineyard(ctx, x, y) {
+  diamond(ctx, x, y, 32, 15, '#a3a270');
+  for (let row = 0; row < 4; row++) {
+    const ax = x - 25 + row * 9, ay = y + 1 - row * 4.5;
+    for (let col = 0; col < 4; col++) {
+      const px = ax + col * 7, py = ay + col * 3.5;
+      line(ctx, [[px, py], [px, py - 13]], '#937547', 1.4);
+      ellipse(ctx, px, py - 11, 5.5, 3.7, col % 2 ? '#658357' : '#7e935e');
+      for (let n = 0; n < 3; n++) ellipse(ctx, px + n - 2, py - 7 + n % 2, 1.3, 1.6, '#6f577d');
+    }
+    line(ctx, [[ax, ay - 11], [ax + 21, ay - .5]], '#667751', 1);
+  }
+  pot(ctx, x + 27, y + 1, .9);
+}
+
+function school(ctx, x, y) {
+  block(ctx, x, y + 5, 31, 15, 3, '#e4d9b8', '#c9bb96', '#b1b59a');
+  block(ctx, x, y, 25, 12, 21, '#e8ddc0', '#e9dfc5', '#b9c0aa');
+  for (let i = 0; i < 4; i++) {
+    const px = x - 25 + i * 7, py = y + i * 3.5;
+    line(ctx, [[px, py], [px, py - 21]], '#f8edcf', 3.5);
+    ellipse(ctx, px, py - 21, 3.4, 1.5, '#fff1cf');
+  }
+  roof(ctx, x, y - 22, 29, 14, 8, '#ba7754');
+  block(ctx, x + 4, y + 14, 7, 3.5, 4, '#cdc29f', '#b7aa86', '#99a18b');
+  polygon(ctx, [[x - 1, y + 8], [x + 5, y + 11], [x + 10, y + 7], [x + 4, y + 4]], '#faf0d3');
+  line(ctx, [[x + 4, y + 4], [x + 5, y + 11]], '#bea977', .7);
+  tree(ctx, x + 25, y + 6, .48, 'cypress');
+}
+
+function theater(ctx, x, y) {
+  ellipse(ctx, x, y, 33, 17, '#a3a78a');
+  // Concentric limestone seating around the open orchestra.
+  for (let tier = 4; tier >= 0; tier--) {
+    const rx = 14 + tier * 4.5, ry = 7 + tier * 2.1, lift = tier * 3;
+    ctx.beginPath(); ctx.ellipse(x, y - lift, rx, ry, 0, Math.PI * .88, Math.PI * 2.35);
+    ctx.strokeStyle = tier % 2 ? '#ded3b4' : '#f0e3c2'; ctx.lineWidth = 6; ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(x, y - lift + 3, rx, ry, 0, Math.PI * .88, Math.PI * 2.35);
+    ctx.strokeStyle = '#a8ad94'; ctx.lineWidth = 1.1; ctx.stroke();
+  }
+  ellipse(ctx, x, y + 1, 12, 6, '#cfb989');
+  block(ctx, x + 12, y + 14, 14, 6, 5, '#efe0b9', '#d6c7a3', '#a6ad91');
+  line(ctx, [[x + 2, y + 8], [x + 2, y - 2]], '#ad8551', 2);
+  line(ctx, [[x + 21, y + 10], [x + 21, y]], '#ad8551', 2);
+}
+
+function barracks(ctx, x, y) {
+  diamond(ctx, x, y + 1, 32, 16, '#b7ad85');
+  house(ctx, x, y - 8, 0, .85);
+  block(ctx, x - 16, y + 4, 13, 6, 12, '#b9b7a0', '#c9c3a6', '#99a68f');
+  block(ctx, x + 14, y + 6, 15, 7, 12, '#c3bea5', '#d5ccb0', '#a0a891');
+  for (let i = 0; i < 4; i++) block(ctx, x - 28 + i * 7, y - 2 + i * 3.5, 2.5, 1.5, 3, '#e7d9b8', '#d7caae', '#a3aa91');
+  for (let i = 0; i < 3; i++) {
+    ellipse(ctx, x + 10 + i * 6, y - 1 - i * 3, 3.5, 5, '#a77d45');
+    ellipse(ctx, x + 10 + i * 6, y - 1 - i * 3, 2, 3.5, '#9b5140');
+  }
+  line(ctx, [[x - 25, y], [x - 25, y - 41]], '#7d6749', 1.5);
+  polygon(ctx, [[x - 25, y - 41], [x - 11, y - 34], [x - 12, y - 22], [x - 25, y - 29]], '#9f5445');
+  line(ctx, [[x - 19, y - 35], [x - 19, y - 27]], '#d7b778', 1.3);
+}
+
+function monument(ctx, x, y) {
+  block(ctx, x, y + 5, 32, 16, 4, '#d3c9a7', '#bfb795', '#a4ad94');
+  block(ctx, x, y + 1, 26, 13, 4, '#e9dfbd', '#d9ceb0', '#b5bda3');
+  block(ctx, x, y - 3, 13, 7, 17, '#f0e4c5', '#d6caab', '#b4b9a1');
+  block(ctx, x, y - 20, 15, 8, 4, '#f9eace', '#e3d7b5', '#b7c0a7');
+  // A bronze Athena with spear and shield, raised over the harbor.
+  polygon(ctx, [[x - 5, y - 24], [x - 6, y - 47], [x + 4, y - 50], [x + 8, y - 25]], '#688477');
+  polygon(ctx, [[x - 5, y - 24], [x - 6, y - 47], [x - 1, y - 48], [x + 1, y - 25]], '#9ca785');
+  ellipse(ctx, x - 1, y - 55, 5, 6, '#93a18a');
+  polygon(ctx, [[x - 7, y - 57], [x - 5, y - 63], [x + 2, y - 65], [x + 5, y - 58]], '#627c70');
+  ellipse(ctx, x + 8, y - 37, 7, 10, '#799183');
+  ellipse(ctx, x + 8, y - 37, 4.5, 7.5, '#a1ac87');
+  line(ctx, [[x - 11, y - 24], [x - 11, y - 67]], '#8f9066', 1.8);
+  polygon(ctx, [[x - 13, y - 65], [x - 11, y - 72], [x - 9, y - 65]], '#b0b38d');
+  tree(ctx, x - 26, y, .55, 'cypress'); tree(ctx, x + 27, y, .55, 'cypress');
+}
+
+function industry(ctx, type, x, y) {
+  if (type === 'vineyard') { vineyard(ctx, x, y); return; }
+  if (type === 'fisher') {
+    block(ctx, x + 9, y + 8, 27, 13, 2, '#ab986d', '#8b7d56', '#7e7e58');
+    for (let i = 0; i < 7; i++) line(ctx, [[x - 13 + i * 5, y + 3 + i * 2.5], [x + 6 + i * 5, y - 6 + i * 2.5]], '#756e5055', .9);
+    house(ctx, x - 9, y - 6, 1, .59);
+    line(ctx, [[x + 18, y + 6], [x + 18, y - 22], [x + 32, y - 15]], '#796b4d', 1.5);
+    polygon(ctx, [[x + 18, y - 20], [x + 31, y - 14], [x + 29, y + 3], [x + 18, y - 2]], '#cee0bd55', '#b6c0a7', .7);
+    for (let i = 0; i < 5; i++) line(ctx, [[x + 19 + i * 2.3, y - 18 + i], [x + 19 + i * 2, y - 2 + i]], '#c8ceb388', .6);
+    ellipse(ctx, x + 2, y + 8, 6, 2.2, '#8da8a3');
+    polygon(ctx, [[x - 3, y + 8], [x - 7, y + 5], [x - 7, y + 11]], '#9eb4a5');
+  } else if (type === 'claypit') {
+    diamond(ctx, x, y, 32, 15, '#ad8c69');
+    diamond(ctx, x - 5, y + 1, 21, 10, '#bc916c', '#d3b288', 3);
+    diamond(ctx, x - 4, y + 3, 12, 5, '#946f56');
+    for (let i = 0; i < 3; i++) block(ctx, x + 14 + i * 4, y + 6 - i * 4, 5, 3, 5, '#ce9b72', '#b4825c', '#94795a');
+    line(ctx, [[x - 17, y + 6], [x - 7, y - 12]], '#7b624a', 1.8);
+    polygon(ctx, [[x - 11, y - 13], [x - 4, y - 11], [x - 6, y - 5], [x - 12, y - 7]], '#9aaca3');
+  } else if (type === 'mine') {
+    polygon(ctx, [[x - 31, y + 4], [x - 20, y - 22], [x - 4, y - 35], [x + 18, y - 23], [x + 29, y + 2], [x, y + 15]], '#78877c');
+    polygon(ctx, [[x - 31, y + 4], [x - 20, y - 22], [x - 4, y - 35], [x + 2, y - 7], [x - 5, y + 14]], '#a1ab95');
+    polygon(ctx, [[x + 2, y + 10], [x + 2, y - 9], [x + 13, y - 14], [x + 21, y - 3], [x + 21, y + 1]], '#394f48');
+    line(ctx, [[x + 1, y + 9], [x + 1, y - 10], [x + 14, y - 17], [x + 23, y - 5], [x + 23, y + 1]], '#94754f', 3.2);
+    block(ctx, x + 15, y + 13, 8, 4, 6, '#a1a391', '#887759', '#637265');
+    for (let i = 0; i < 4; i++) ellipse(ctx, x + 9 + i * 4, y + 5 + (i % 2) * 3, 3, 2, '#9b8170');
+  } else if (type === 'potter') {
+    house(ctx, x - 9, y - 5, 2, .7);
+    ellipse(ctx, x + 16, y + 1, 12, 8, '#aa7558');
+    ellipse(ctx, x + 16, y - 3, 10, 14, '#ca9270');
+    ellipse(ctx, x + 16, y + 2, 4, 5, '#5d4a37');
+    block(ctx, x + 16, y - 14, 3, 2, 12, '#d4ac7d', '#bb8f68', '#99835e');
+    for (let i = 0; i < 4; i++) pot(ctx, x - 12 + i * 7, y + 11 + (i % 2) * 3, .8 + (i % 2) * .3);
+  } else if (type === 'winery') {
+    house(ctx, x - 3, y - 5, 1, .8);
+    block(ctx, x + 16, y + 5, 10, 5, 9, '#a79c73', '#a08056', '#787757');
+    ellipse(ctx, x + 16, y - 5, 8, 4, '#705674');
+    line(ctx, [[x + 16, y - 5], [x + 16, y - 23]], '#7c674c', 2);
+    line(ctx, [[x + 8, y - 23], [x + 25, y - 15]], '#8e754e', 2.7);
+    pot(ctx, x - 15, y + 10, 1.3); pot(ctx, x - 5, y + 15, 1.1);
+    ellipse(ctx, x - 15, y + 6, 3.3, .8, '#72586c');
+  } else if (type === 'smithy') {
+    house(ctx, x - 8, y - 5, 0, .73);
+    block(ctx, x + 15, y + 4, 10, 6, 11, '#9da794', '#a4a58c', '#758779');
+    ellipse(ctx, x + 15, y - 9, 8, 4, '#634e36');
+    ellipse(ctx, x + 15, y - 10, 5, 3, '#e3a25c');
+    polygon(ctx, [[x + 12, y - 10], [x + 13, y - 19], [x + 16, y - 13], [x + 19, y - 21], [x + 20, y - 10]], '#f1c375');
+    block(ctx, x + 24, y - 6, 4, 3, 26, '#b3b29b', '#929c8a', '#707f75');
+    block(ctx, x - 8, y + 13, 5, 3, 5, '#6e8079', '#7d9086', '#526c64');
+    polygon(ctx, [[x - 17, y + 7], [x - 1, y + 7], [x - 3, y + 11], [x - 13, y + 11]], '#97a99a');
+  } else if (type === 'shipyard') {
+    block(ctx, x, y + 8, 33, 17, 3, '#bda77b', '#947d56', '#808461');
+    polygon(ctx, [[x - 23, y + 3], [x + 5, y - 10], [x + 27, y - 5], [x + 22, y + 8], [x - 5, y + 20]], '#826847');
+    for (let i = 0; i < 6; i++) {
+      const px = x - 18 + i * 7, py = y + 4 - i * 3;
+      line(ctx, [[px, py - 5], [px + 6, py + 4], [px + 13, py - 1]], '#cfb084', 2.7);
+    }
+    line(ctx, [[x - 25, y + 4], [x - 25, y - 35], [x + 8, y - 49], [x + 28, y - 39], [x + 28, y + 3]], '#9b8157', 3);
+    line(ctx, [[x - 25, y - 35], [x - 13, y - 16]], '#af9262', 1.5);
+    line(ctx, [[x + 8, y - 49], [x + 8, y - 13]], '#6d7153', 1);
+    pot(ctx, x - 24, y + 12, 1);
+  }
+}
+
 function ship(ctx, x, y, scale, time, seed) {
   ctx.save(); ctx.translate(x, y + Math.sin(time * .0007 + seed) * 1.3); ctx.scale(scale, scale);
   ellipse(ctx, 7, 8, 34, 8, '#c9ece622');
@@ -282,9 +454,15 @@ export class WorldRenderer {
     this.hovered = null;
     this.camera = { x: 0, y: 0, zoom: 1 };
     this.pointer = null;
+    this.activePointers = new Set();
+    this.gestureBlocked = false;
+    this.size = 24;
+    this.islandKey = null;
+    this.sceneCache = null;
     this.width = 0; this.height = 0;
     this.terrainCache = null;
     this.listeners = [];
+    this.syncIsland();
     this.bindEvents();
     this.resize();
   }
@@ -297,12 +475,19 @@ export class WorldRenderer {
     const point = e => { const r = this.canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
     listen('pointerdown', e => {
       if (e.button !== 0 && e.button !== 1) return;
+      this.activePointers.add(e.pointerId);
+      this.canvas.setPointerCapture(e.pointerId);
+      if (this.activePointers.size > 1 || this.gestureBlocked) {
+        this.gestureBlocked = true;
+        if (this.pointer) this.pointer.dragged = true;
+        return;
+      }
       const p = point(e);
       this.pointer = { id: e.pointerId, x: p.x, y: p.y, startX: p.x, startY: p.y, dragged: e.button === 1 };
-      this.canvas.setPointerCapture(e.pointerId);
       if (e.button === 1) e.preventDefault();
     });
     listen('pointermove', e => {
+      if (this.gestureBlocked || (this.pointer && this.pointer.id !== e.pointerId)) return;
       const p = point(e);
       if (this.pointer) {
         const active = this.pointer;
@@ -315,23 +500,31 @@ export class WorldRenderer {
         active.x = p.x; active.y = p.y;
       }
       const tile = this.screenToTile(p.x, p.y);
-      this.hovered = tile.x >= 0 && tile.x < SIZE && tile.y >= 0 && tile.y < SIZE ? tile : null;
+      this.hovered = this.inBounds(tile.x, tile.y) ? tile : null;
       this.onHover?.(this.hovered?.x ?? -1, this.hovered?.y ?? -1);
     });
-    listen('pointerup', e => {
-      if (!this.pointer || this.pointer.id !== e.pointerId) return;
-      const p = point(e), tile = this.screenToTile(p.x, p.y);
-      if (!this.pointer.dragged && e.button === 0 && tile.x >= 0 && tile.x < SIZE && tile.y >= 0 && tile.y < SIZE) this.onTileClick?.(tile.x, tile.y);
-      this.pointer = null;
+    const releasePointer = (e, cancelled = false) => {
+      const active = this.pointer;
+      if (active?.id === e.pointerId) {
+        const p = point(e), tile = this.screenToTile(p.x, p.y);
+        if (!cancelled && !this.gestureBlocked && !active.dragged && e.button === 0 && this.inBounds(tile.x, tile.y)) this.onTileClick?.(tile.x, tile.y);
+        this.pointer = null;
+      }
+      this.activePointers.delete(e.pointerId);
+      if (!this.activePointers.size) this.gestureBlocked = false;
       this.canvas.style.cursor = this.tool ? 'crosshair' : 'grab';
       if (this.canvas.hasPointerCapture(e.pointerId)) this.canvas.releasePointerCapture(e.pointerId);
+    };
+    listen('pointerup', e => releasePointer(e));
+    listen('pointercancel', e => releasePointer(e, true));
+    listen('lostpointercapture', e => {
+      if (this.activePointers.has(e.pointerId)) releasePointer(e, true);
     });
-    listen('pointercancel', () => { this.pointer = null; this.canvas.style.cursor = this.tool ? 'crosshair' : 'grab'; });
     listen('pointerleave', () => { if (!this.pointer) { this.hovered = null; this.onHover?.(-1, -1); } });
     listen('wheel', e => {
       e.preventDefault();
       const p = point(e), oldZoom = this.camera.zoom;
-      this.camera.zoom = Math.max(.35, Math.min(2.2, oldZoom * Math.exp(-e.deltaY * .001)));
+      this.camera.zoom = Math.max(.2, Math.min(2.8, oldZoom * Math.exp(-e.deltaY * .001)));
       const ratio = this.camera.zoom / oldZoom;
       this.camera.x = p.x - (p.x - this.camera.x) * ratio;
       this.camera.y = p.y - (p.y - this.camera.y) * ratio;
@@ -348,19 +541,63 @@ export class WorldRenderer {
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.canvas.width = Math.round(this.width * this.dpr);
     this.canvas.height = Math.round(this.height * this.dpr);
-    if (!oldW) this.resetCamera();
+    if (!oldW) this.resetCamera(true);
     else { this.camera.x += (this.width - oldW) / 2; this.camera.y += (this.height - oldH) / 2; }
   }
 
-  resetCamera() {
+  syncIsland(state = this.getState() || {}) {
+    const island = state.island || { size: state.mapSize || 24, seed: 0, legacy: true };
+    const size = island.size || state.mapSize || 24;
+    const key = `${island.id || 'legacy'}:${size}:${island.seed || 0}:${island.biome || 'starter'}:${Boolean(island.legacy)}:${island.mapVersion || 1}`;
+    if (key === this.islandKey) return;
+    this.islandKey = key;
+    this.island = island;
+    this.size = size;
+    this.tiles = Array.from({ length: size * size }, (_, i) => getTile(i % size, Math.floor(i / size), island));
+    this.landTiles = [];
+    for (let sum = 0; sum < size * 2 - 1; sum++) for (let x = 0; x < size; x++) {
+      const y = sum - x;
+      if (this.inBounds(x, y) && this.tileAt(x, y).terrain !== 'water') this.landTiles.push({ x, y, tile: this.tileAt(x, y), point: this.worldPoint(x, y) });
+    }
+    this.terrainCache = null;
+    this.sceneCache = null;
+    this.gridCache = null;
+    this.hovered = null;
+    // A pointer held while changing islands must never place in the new settlement.
+    if (this.activePointers.size) this.gestureBlocked = true;
+    if (this.width) this.resetCamera(true);
+  }
+
+  inBounds(x, y) { return x >= 0 && y >= 0 && x < this.size && y < this.size; }
+
+  tileAt(x, y) {
+    return this.inBounds(x, y) ? this.tiles[y * this.size + x] : { terrain: 'water', buildable: false };
+  }
+
+  worldPoint(x, y) {
+    return { x: (x - y) * TW / 2, y: (x + y - this.size + 1) * TH / 2 - RISE };
+  }
+
+  resetCamera(focusTown = false) {
     this.camera.x = this.width * .52;
     this.camera.y = this.height * .47;
-    this.camera.zoom = Math.max(.38, Math.min(1.2, (this.width - (this.width > 1000 ? 210 : 50)) / 1260, (this.height - 180) / 650));
+    this.camera.zoom = Math.max(.2, Math.min(1.2, (this.width - (this.width > 1000 ? 180 : 30)) / (this.size * TW * .77), (this.height - 150) / (this.size * TH * .8)));
+    if (focusTown) {
+      const buildings = (this.getState()?.buildings || []).filter(b => b.type !== 'road');
+      if (buildings.length) {
+        this.camera.zoom = Math.min(1.1, Math.max(this.camera.zoom, this.width > 900 ? .85 : .58));
+        const x = buildings.reduce((sum, b) => sum + b.x, 0) / buildings.length;
+        const y = buildings.reduce((sum, b) => sum + b.y, 0) / buildings.length;
+        const p = this.worldPoint(x, y);
+        this.camera.x -= p.x * this.camera.zoom;
+        this.camera.y -= p.y * this.camera.zoom;
+      }
+    }
   }
 
   zoomBy(factor) {
     const old = this.camera.zoom;
-    this.camera.zoom = Math.max(.35, Math.min(2.2, old * factor));
+    this.camera.zoom = Math.max(.2, Math.min(2.8, old * factor));
     const ratio = this.camera.zoom / old;
     this.camera.x = this.width / 2 - (this.width / 2 - this.camera.x) * ratio;
     this.camera.y = this.height * .47 - (this.height * .47 - this.camera.y) * ratio;
@@ -370,7 +607,7 @@ export class WorldRenderer {
   setGrid(visible) { this.grid = visible; }
 
   tileToScreen(x, y) {
-    const p = worldPoint(x, y);
+    const p = this.worldPoint(x, y);
     return { x: this.camera.x + p.x * this.camera.zoom, y: this.camera.y + p.y * this.camera.zoom };
   }
 
@@ -379,25 +616,19 @@ export class WorldRenderer {
   screenToTile(px, py) {
     const wx = (px - this.camera.x) / this.camera.zoom;
     const wy = (py - this.camera.y) / this.camera.zoom + RISE;
-    return { x: Math.round(wx / TW + wy / TH + CENTER), y: Math.round(wy / TH - wx / TW + CENTER) };
+    return { x: Math.round(wx / TW + wy / TH + ((this.size - 1) / 2)), y: Math.round(wy / TH - wx / TW + ((this.size - 1) / 2)) };
   }
 
   buildTerrain() {
-    const scale = 1.5, w = 2080, h = 1260;
+    const scale = 1.25, w = this.size * TW + 160, h = this.size * TH + 240;
     const canvas = document.createElement('canvas');
     canvas.width = w * scale; canvas.height = h * scale;
     const ctx = canvas.getContext('2d');
     ctx.scale(scale, scale); ctx.translate(w / 2, h / 2);
-    const lands = [];
-    for (let sum = 0; sum < SIZE * 2 - 1; sum++) for (let x = 0; x < SIZE; x++) {
-      const y = sum - x;
-      if (y < 0 || y >= SIZE) continue;
-      const tile = tileAt(x, y);
-      if (tile.terrain !== 'water') lands.push({ x, y, tile, ...{ point: worldPoint(x, y) } });
-    }
+    const lands = this.landTiles;
     // Translucent turquoise shelves let the actual island outline show through.
     for (const { x, y, point: p } of lands) {
-      const coastal = [[1, 0], [0, 1], [-1, 0], [0, -1]].some(([dx, dy]) => tileAt(x + dx, y + dy).terrain === 'water');
+      const coastal = this.tileAt(x, y).coastal || [[1, 0], [0, 1], [-1, 0], [0, -1]].some(([dx, dy]) => this.tileAt(x + dx, y + dy).terrain === 'water');
       if (coastal) {
         diamond(ctx, p.x, p.y + RISE + 9, TW / 2 + 33, TH / 2 + 18, '#4ab8b756');
         diamond(ctx, p.x, p.y + RISE + 6, TW / 2 + 15, TH / 2 + 8, '#81d2bf48');
@@ -405,18 +636,21 @@ export class WorldRenderer {
     }
     for (const { x, y, tile, point: p } of lands) {
       const sand = tile.terrain === 'sand';
-      if (tileAt(x, y + 1).terrain === 'water') {
+      if (this.tileAt(x, y + 1).terrain === 'water') {
         polygon(ctx, [[p.x - TW / 2, p.y], [p.x, p.y + TH / 2], [p.x, p.y + TH / 2 + RISE], [p.x - TW / 2, p.y + RISE]], '#bca575');
         line(ctx, [[p.x - TW / 2 - 1, p.y + RISE + 3], [p.x, p.y + TH / 2 + RISE + 3]], '#e5e9bdad', 2);
       }
-      if (tileAt(x + 1, y).terrain === 'water') {
+      if (this.tileAt(x + 1, y).terrain === 'water') {
         polygon(ctx, [[p.x, p.y + TH / 2], [p.x + TW / 2, p.y], [p.x + TW / 2, p.y + RISE], [p.x, p.y + TH / 2 + RISE]], '#a3956d');
         line(ctx, [[p.x, p.y + TH / 2 + RISE + 3], [p.x + TW / 2 + 1, p.y + RISE + 3]], '#e0edd0b0', 2);
       }
-      const tone = random(x, y);
+      const tone = random(x, y, this.island.seed || 0);
       let fill = sand ? ['#d6c693', '#d8c994', '#daca98'][Math.floor(tone * 3)] :
         tile.terrain === 'rock' ? ['#adb6a1', '#a9b09b', '#b7bda7'][Math.floor(tone * 3)] :
         ['#a7b980', '#a9b980', '#a2b57e', '#a6b67e'][Math.floor(tone * 4)];
+      if (this.island.biome === 'volcanic' && !sand) fill = tile.terrain === 'rock' ? '#7e8b80' : ['#aaa578', '#a5a16f', '#9ba474'][Math.floor(tone * 3)];
+      if (this.island.biome === 'marble' && tile.terrain === 'rock') fill = '#c5c7b5';
+      if (this.island.biome === 'fertile' && tile.terrain === 'grass') fill = ['#96b37b', '#a0b67f', '#9bb17a'][Math.floor(tone * 3)];
       diamond(ctx, p.x, p.y, TW / 2 + .3, TH / 2 + .15, fill);
       // Fine, deterministic ground marks; no grid until requested.
       for (let n = 0; n < 13; n++) {
@@ -431,10 +665,36 @@ export class WorldRenderer {
           line(ctx, [[px - 1.6, py - 2], [px, py], [px + .6, py - 3]], '#5f875846', .7);
         }
       }
-      if (tileAt(x - 1, y).terrain === 'water') line(ctx, [[p.x - TW / 2, p.y], [p.x, p.y - TH / 2]], '#eee0af9c', 2.2);
-      if (tileAt(x, y - 1).terrain === 'water') line(ctx, [[p.x, p.y - TH / 2], [p.x + TW / 2, p.y]], '#eee0af9c', 2.2);
+      if (this.tileAt(x - 1, y).terrain === 'water') line(ctx, [[p.x - TW / 2, p.y], [p.x, p.y - TH / 2]], '#eee0af9c', 2.2);
+      if (this.tileAt(x, y - 1).terrain === 'water') line(ctx, [[p.x, p.y - TH / 2], [p.x + TW / 2, p.y]], '#eee0af9c', 2.2);
     }
-    this.terrainCache = { canvas, width: w, height: h };
+    this.terrainCache = { canvas, width: w, height: h, scale };
+  }
+
+  buildScene(buildings, signature) {
+    const cache = this.terrainCache;
+    const canvas = document.createElement('canvas');
+    canvas.width = cache.canvas.width; canvas.height = cache.canvas.height;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(cache.canvas, 0, 0);
+    ctx.scale(cache.scale, cache.scale); ctx.translate(cache.width / 2, cache.height / 2);
+    const occupied = new Map(buildings.map(b => [`${b.x},${b.y}`, b]));
+    buildings.filter(b => b.type === 'road').forEach(b => this.drawRoad(ctx, b, occupied));
+    for (const { x, y, tile } of this.landTiles) {
+      const building = occupied.get(`${x},${y}`);
+      if (building) this.drawBuilding(ctx, building, 0);
+      else this.drawNatural(ctx, x, y, tile.terrain);
+    }
+    this.sceneCache = { canvas, signature, occupied };
+  }
+
+  buildGrid() {
+    const cache = this.terrainCache, canvas = document.createElement('canvas');
+    canvas.width = cache.canvas.width; canvas.height = cache.canvas.height;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(cache.scale, cache.scale); ctx.translate(cache.width / 2, cache.height / 2);
+    for (const { point: p } of this.landTiles) diamond(ctx, p.x, p.y, TW / 2, TH / 2, null, '#f6edcd50', .7);
+    this.gridCache = canvas;
   }
 
   drawOcean(ctx, time) {
@@ -452,13 +712,13 @@ export class WorldRenderer {
     ctx.restore();
   }
 
-  drawRoad(ctx, building, buildings) {
-    const p = worldPoint(building.x, building.y);
-    const connected = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => buildings.some(b => b.x === building.x + dx && b.y === building.y + dy));
+  drawRoad(ctx, building, occupied) {
+    const p = this.worldPoint(building.x, building.y);
+    const connected = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => occupied.has(`${building.x + dx},${building.y + dy}`));
     ctx.lineCap = 'round';
     if (!connected.length) diamond(ctx, p.x, p.y, 16, 8, '#d8cbaa');
     for (const [dx, dy] of connected) {
-      const other = worldPoint(building.x + dx, building.y + dy);
+      const other = this.worldPoint(building.x + dx, building.y + dy);
       line(ctx, [[p.x, p.y], [(p.x + other.x) / 2, (p.y + other.y) / 2]], '#a49d7d50', 15);
       line(ctx, [[p.x, p.y], [(p.x + other.x) / 2, (p.y + other.y) / 2]], '#ded0ac', 12);
       line(ctx, [[p.x, p.y - 1], [(p.x + other.x) / 2, (p.y + other.y) / 2 - 1]], '#efe0bc70', 2.5);
@@ -467,18 +727,19 @@ export class WorldRenderer {
   }
 
   drawNatural(ctx, x, y, terrain) {
-    const p = worldPoint(x, y), seed = random(x, y);
+    const p = this.worldPoint(x, y), seed = random(x, y, this.island.seed || 0);
     if (terrain === 'forest') {
-      tree(ctx, p.x + 8, p.y - 5, .66 + seed * .2, seed > .74 ? 'cypress' : 'pine', x * y);
-      if (seed > .25) tree(ctx, p.x - 12, p.y + 2, .53 + seed * .17, seed < .43 ? 'cypress' : 'pine', x + y);
+      tree(ctx, p.x + 8, p.y - 5, .66 + seed * .2, this.island.biome === 'olive' ? 'olive' : seed > .74 ? 'cypress' : 'pine', x * y);
+      if (seed > .25) tree(ctx, p.x - 12, p.y + 2, .53 + seed * .17, this.island.biome === 'olive' ? 'olive' : seed < .43 ? 'cypress' : 'pine', x + y);
       if (seed > .68) tree(ctx, p.x + 14, p.y + 7, .45, 'pine', x);
     } else if (terrain === 'rock') {
       ctx.save();
       ctx.translate(p.x + (seed - .5) * 8, p.y);
       ctx.scale(.72 + seed * .42, .68 + random(x, y, 4) * .85);
-      polygon(ctx, [[-25, 1], [-16, -21], [0, -32], [19, -17], [24, 3], [3, 12]], '#879e93');
+      const volcanic = this.island.biome === 'volcanic', marble = this.island.biome === 'marble';
+      polygon(ctx, [[-25, 1], [-16, -21], [0, -32], [19, -17], [24, 3], [3, 12]], volcanic ? '#62736c' : marble ? '#b5bdb2' : '#879e93');
       polygon(ctx, [[-25, 1], [-16, -21], [0, -32], [-3, -8], [3, 12]], '#b1bdab');
-      polygon(ctx, [[0, -32], [19, -17], [2, -14], [-3, -8]], '#d3d7c1');
+      polygon(ctx, [[0, -32], [19, -17], [2, -14], [-3, -8]], volcanic ? '#97a291' : marble ? '#f0edda' : '#d3d7c1');
       line(ctx, [[-13, -11], [-4, -7], [-7, 3]], '#839b8b', 1);
       if (seed > .4) block(ctx, -20, 8, 7, 4, 6, '#ccd1bd', '#a2b3a1', '#819f91');
       ctx.restore();
@@ -491,83 +752,89 @@ export class WorldRenderer {
   }
 
   drawBuilding(ctx, building, time, ghost = false) {
-    const p = worldPoint(building.x, building.y);
+    const p = this.worldPoint(building.x, building.y);
     if (building.type === 'road') return;
     if (!ghost) ellipse(ctx, p.x + 12, p.y + 6, 26, 10, '#4255442c');
     switch (building.type) {
-      case 'house': house(ctx, p.x, p.y, building.x + building.y); break;
+      case 'house': residence(ctx, p.x, p.y, building.tier || 1, building.x + building.y); break;
       case 'temple': temple(ctx, p.x, p.y); break;
       case 'farm': farm(ctx, p.x, p.y, time); break;
       case 'market': market(ctx, p.x, p.y); break;
       case 'harbor': harbor(ctx, p.x, p.y); break;
+      case 'school': school(ctx, p.x, p.y); break;
+      case 'theater': theater(ctx, p.x, p.y); break;
+      case 'barracks': barracks(ctx, p.x, p.y); break;
+      case 'monument': monument(ctx, p.x, p.y); break;
+      case 'fisher': case 'claypit': case 'potter': case 'vineyard':
+      case 'winery': case 'mine': case 'smithy': case 'shipyard': industry(ctx, building.type, p.x, p.y); break;
       default: workshop(ctx, building.type, p.x, p.y);
     }
   }
 
   isValidPlacement(state, x, y) {
     if (!this.tool) return true;
-    const tile = tileAt(x, y);
+    if (state.island?.owner && state.island.owner !== 'player') return false;
+    const tile = this.tileAt(x, y);
     const occupied = (state.buildings || []).find(b => b.x === x && b.y === y);
     if (this.tool === 'demolish' || this.tool === 'bulldoze') return Boolean(occupied && occupied.type !== 'harbor');
     if (this.tool === 'harbor') return false;
     if (occupied || !tile.buildable) return false;
     const definition = BUILDINGS[this.tool];
-    if (!definition) return false;
+    if (!definition || state.availability?.[this.tool] === false) return false;
+    if (definition.coastal && !tile.coastal) return false;
     const terrain = definition.terrain || definition.terrains;
     if (Array.isArray(terrain) && !terrain.includes(tile.terrain)) return false;
-    return Object.entries(definition.cost || {}).every(([resource, cost]) => (state.resources?.[resource] ?? 0) >= cost);
+    return Object.entries(state.buildingCosts?.[this.tool] || definition.cost || {}).every(([resource, cost]) => (state.resources?.[resource] ?? 0) >= cost);
   }
 
   render(time = 0) {
     const ctx = this.ctx;
-    if (!this.terrainCache) this.buildTerrain();
     const state = this.getState() || {}, buildings = state.buildings || [];
+    this.syncIsland(state);
+    if (!this.terrainCache) this.buildTerrain();
+    const signature = buildings.map(b => `${b.id}:${b.type}:${b.x}:${b.y}:${b.tier || 1}`).join('|');
+    if (!this.sceneCache || this.sceneCache.signature !== signature) this.buildScene(buildings, signature);
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     this.drawOcean(ctx, time);
     ctx.save(); ctx.translate(this.camera.x, this.camera.y); ctx.scale(this.camera.zoom, this.camera.zoom);
     const cache = this.terrainCache;
-    ctx.drawImage(cache.canvas, -cache.width / 2, -cache.height / 2, cache.width, cache.height);
-    buildings.filter(b => b.type === 'road').forEach(b => this.drawRoad(ctx, b, buildings));
+    ctx.drawImage(this.sceneCache.canvas, -cache.width / 2, -cache.height / 2, cache.width, cache.height);
     if (this.grid || this.tool) {
-      for (let x = 0; x < SIZE; x++) for (let y = 0; y < SIZE; y++) {
-        if (tileAt(x, y).terrain === 'water') continue;
-        const p = worldPoint(x, y);
-        diamond(ctx, p.x, p.y, TW / 2, TH / 2, null, this.grid ? '#f6edcd36' : '#f6edcd1b', .7);
-      }
+      if (!this.gridCache) this.buildGrid();
+      ctx.save(); ctx.globalAlpha = this.grid ? .8 : .32;
+      ctx.drawImage(this.gridCache, -cache.width / 2, -cache.height / 2, cache.width, cache.height);
+      ctx.restore();
     }
-    const occupied = new Map(buildings.map(b => [`${b.x},${b.y}`, b]));
     const selected = state.selectedBuildingId || state.selectedId;
-    for (let sum = 0; sum < SIZE * 2 - 1; sum++) for (let x = 0; x < SIZE; x++) {
-      const y = sum - x;
-      if (y < 0 || y >= SIZE) continue;
-      const b = occupied.get(`${x},${y}`), p = worldPoint(x, y);
-      const isHovered = this.hovered?.x === x && this.hovered?.y === y;
-      if ((isHovered && !this.tool) || (b && b.id === selected)) {
-        diamond(ctx, p.x, p.y, 36, 18, '#f8e3a822', '#f5e7b9bb', 1.4);
-      }
-      if (b) this.drawBuilding(ctx, b, time);
-      else this.drawNatural(ctx, x, y, tileAt(x, y).terrain);
-      if (isHovered && this.tool) {
+    const highlighted = buildings.find(b => b.id === selected);
+    if (highlighted) {
+      const p = this.worldPoint(highlighted.x, highlighted.y);
+      diamond(ctx, p.x, p.y, 36, 18, '#f8e3a822', '#f5e7b9bb', 1.4);
+      this.drawBuilding(ctx, highlighted, time);
+    }
+    if (this.hovered && this.tileAt(this.hovered.x, this.hovered.y).terrain !== 'water') {
+      const { x, y } = this.hovered, p = this.worldPoint(x, y);
+      if (this.tool) {
         const valid = this.isValidPlacement(state, x, y);
-        const color = valid ? '#f6dfa4' : '#efa998';
-        diamond(ctx, p.x, p.y, 36, 18, valid ? '#edce762b' : '#ce635834', color, 1.9);
+        diamond(ctx, p.x, p.y, 36, 18, valid ? '#edce762b' : '#ce635834', valid ? '#f6dfa4' : '#efa998', 1.9);
         if (valid && this.tool !== 'demolish' && this.tool !== 'bulldoze') {
-          ctx.save(); ctx.globalAlpha = .58;
+          ctx.save(); ctx.globalAlpha = .68;
           if (this.tool === 'road') diamond(ctx, p.x, p.y, 16, 8, '#ead7a3');
           else this.drawBuilding(ctx, { type: this.tool, x, y }, time, true);
           ctx.restore();
         }
-      }
+      } else diamond(ctx, p.x, p.y, 36, 18, '#f8e3a811', '#f5e7b977', 1.1);
     }
-    for (const [x, y, scale, seed] of [[3, 18, .82, 2], [21, 7, .68, 7], [3, 3, .48, 12]]) {
-      if (tileAt(x, y).terrain !== 'water') continue;
-      const p = worldPoint(x, y);
+    for (const [fx, fy, scale, seed] of [[.12, .75, .82, 2], [.88, .29, .68, 7], [.12, .12, .48, 12]]) {
+      const x = Math.floor(fx * this.size), y = Math.floor(fy * this.size);
+      if (this.tileAt(x, y).terrain !== 'water') continue;
+      const p = this.worldPoint(x, y);
       ship(ctx, p.x + Math.sin(time * .000045 + seed) * 9, p.y + 12, scale, time, seed);
     }
     // Tiny walking citizens give the settlement a human scale.
     const roads = buildings.filter(b => b.type === 'road');
     roads.slice(0, 9).forEach((b, i) => {
-      const p = worldPoint(b.x, b.y), walk = Math.sin(time * .00035 + i * 2) * 8;
+      const p = this.worldPoint(b.x, b.y), walk = Math.sin(time * .00035 + i * 2) * 8;
       const px = p.x + walk, py = p.y + walk * .5;
       ellipse(ctx, px + 2, py + 1, 2.3, 1, '#48654a35');
       line(ctx, [[px, py], [px, py - 4]], i % 3 === 0 ? '#b96e53' : '#f3e6c4', 2);
@@ -591,17 +858,18 @@ export class WorldRenderer {
     const w = canvas.width, h = canvas.height;
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = '#194e61'; ctx.fillRect(0, 0, w, h);
-    const scale = Math.min(w / 1750, h / 920);
+    this.syncIsland();
+    const scale = Math.min(w / (this.size * TW + 60), h / (this.size * TH + 60));
     ctx.save(); ctx.translate(w / 2, h / 2); ctx.scale(scale, scale);
-    for (let sum = 0; sum < SIZE * 2 - 1; sum++) for (let x = 0; x < SIZE; x++) {
+    for (let sum = 0; sum < this.size * 2 - 1; sum++) for (let x = 0; x < this.size; x++) {
       const y = sum - x;
-      if (y < 0 || y >= SIZE) continue;
-      const t = tileAt(x, y), p = worldPoint(x, y);
+      if (y < 0 || y >= this.size) continue;
+      const t = this.tileAt(x, y), p = this.worldPoint(x, y);
       if (t.terrain === 'water') continue;
       diamond(ctx, p.x, p.y, TW / 2 + 1, TH / 2 + 1, t.terrain === 'sand' ? '#c7bd92' : t.terrain === 'forest' ? '#658d69' : t.terrain === 'rock' ? '#a3b2a3' : '#9dae7d');
     }
     (this.getState()?.buildings || []).forEach(b => {
-      const p = worldPoint(b.x, b.y);
+      const p = this.worldPoint(b.x, b.y);
       diamond(ctx, p.x, p.y - 5, b.type === 'road' ? 14 : 25, b.type === 'road' ? 7 : 12, b.type === 'road' ? '#e3d4ae' : '#f6e7c5');
     });
     ctx.restore();
@@ -616,5 +884,8 @@ export class WorldRenderer {
     this.listeners.forEach(([name, handler, options]) => this.canvas.removeEventListener(name, handler, options));
     this.listeners = [];
     this.terrainCache = null;
+    this.sceneCache = null;
+    this.gridCache = null;
+    this.activePointers.clear();
   }
 }

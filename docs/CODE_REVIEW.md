@@ -1,16 +1,55 @@
 # Aegean code and bug review
 
-**Reviewed:** September 9, 2026
+**Original review:** September 9, 2026, revision `820f43c` — the single-island prototype.
 
-**Game revision:** `820f43c` — Build Aegean, a playable ancient Greek island city builder
+**Resolution update:** September 10, 2026 — Archipelago Edition working tree.
 
-**Status:** Four open findings; this pass documents them without changing gameplay code.
+**Current status:** All four original findings have corrections in the current source. The full 25-test browser suite, 91 unit tests, and production build pass, including the additional campaign-replacement save-race, unlock-label, and inspector-focus regressions.
 
-The highest-priority issue is loss of saved progress when multiple tabs share the same game. The remaining findings affect touch gestures, modal focus containment, and keyboard construction controls. The existing eighteen tests pass; additional targeted browser probes reproduced the defects below.
+The original reproduction evidence is preserved below as historical context. Its source line numbers, resource totals, island coordinates, and eighteen-test count refer to the September 9 prototype, not the expanded campaign.
 
-## Findings
+## Current corrections and verification
+
+| Original finding | Implemented correction | Current evidence |
+| --- | --- | --- |
+| P1 — Stale tab overwrites a newer save | [Save store](../src/storage.js) serializes writes, uses Web Locks where available, and compares the expected stored snapshot before every write. Conflicting tabs stop saving; [UI handling](../src/main.js) pauses and offers to load the latest campaign. Queued writes cannot outlive a reload generation. | All 14 storage tests pass, including conflict, stale replacement, lock/write ordering, migration reads, and storage failures. Multi-tab browser regressions pass. |
+| P2 — Extra touch turns a pan into construction | [Renderer pointer handling](../src/renderer.js) retains the active pointer, ignores foreign movement, and blocks construction for the entire multi-touch gesture until every tracked pointer releases. | Targeted pointer regression passed for both lift orders, foreign movement, and cancellation. Real-input browser regression passes. |
+| P2 — Focus escapes dialogs | [Native modal dialog](../src/main.js) uses `showModal()` so the background is inert, with explicit Tab handling and focus restoration. | Native-dialog focus regression passes in the browser suite. |
+| P3 — Card selection loses focus | [Focus preservation](../src/main.js) restores the equivalent control after rendering; the global Space shortcut does not intercept focused buttons. | Keyboard construction focus and button-Space regression passes. |
+
+### Expanded-game checks
+
+| Check | Result at this documentation update |
+| --- | --- |
+| Simulation unit tests | 77 passed; covers economy, seeded terrain, multiple islands, society/research/religion progression, and save validation |
+| Storage unit tests | 14 passed |
+| Full Playwright suite | 25 passed in 16.1 seconds, including the campaign-replacement save-race regression |
+| Renderer projection and cache checks | Passed at 24, 32, 40, and 48 tiles per side; tile/screen round-trips and construction invalidation verified |
+| House-tier artwork | Three distinct tiers visually inspected in isolated Chrome; promotions rebuild the static scene and subsequent frames reuse it |
+| Seed and map-version changes | Actual Chrome checks rebuilt terrain/scenery on seed or map-version changes; all 2,304 cached tiles matched engine terrain on the 48 × 48 test island |
+| Steady rendering | Sixty consecutive frames reused terrain/scenery caches without additional natural-scenery drawing; this is a cache-behavior check, not a frame-rate guarantee |
+| Independent terrain sampling | 357 island maps across 51 worlds had connected land, forest/rock/coast tiles, valid starting saves, and coastal founding harbors |
+| Production build | Passed |
+
+These checks used isolated contexts or in-memory state, leaving the player's existing browser save untouched. The 91 unit tests comprise 77 simulation cases and 14 storage cases. The review does not guarantee an absence of defects, and the expanded game has not received the same long-duration randomized review as the original prototype.
+
+## Expansion review corrections
+
+The final independent UI review found and corrected these additional cases:
+
+- **Campaign replacement race:** Holding the browser save lock, submitting a new campaign, and dispatching `pagehide` queued a snapshot of the old campaign after the replacement. In-memory state changed to the new ruler while persisted state reverted to the old ruler. The interface now suppresses save requests and prevents closing setup while replacement is pending. A real Web Lock browser regression checks the stored snapshot before reload, so reload cannot conceal the failure.
+- **Stale building unlock labels:** Promoting a household while paused did not change population or structure count, so visible construction cards retained their old locks. Successful promotions now refresh the construction menu immediately. A browser regression checks the Patron temple unlock without advancing simulation.
+- **Inspector keyboard focus:** The regular HUD refresh replaced inspector action buttons and dropped focus to the document. Focus is now restored within the inspector for both promotion and navigation actions. A browser regression waits through a refresh and verifies Space activates the intended action without changing pause state.
+- **Foreign household information:** Rival Settler homes returned an unavailable upgrade quote with no next tier, which the interface mistook for a fully promoted home. The inspector now displays the ownership requirement. Its generated output was verified against a rival tier-one house.
+- **Paused voyage explanation:** The archipelago chart correctly pauses simulation but did not explain the stationary arrival timer. It now instructs the player to close the chart to continue the voyage, and management dialogs display a paused-time note.
+
+These corrections add three browser regressions to the original 22 expansion scenarios. Simulation tests also complete all eight chapters using earned resources for all **48 ruler × difficulty × patron combinations**. Those tests demonstrate reachable progression, not a guarantee of ideal balance for every play style.
+
+## Original findings and reproduction evidence
 
 ### 1. P1 — An older tab can overwrite newer saved progress
+
+**Resolution:** Corrected in `src/storage.js` and conflict-aware UI saving. See the current verification table above. The following describes the original defect.
 
 **Location:** `src/main.js`, lines 157–160; callers at lines 267–275.
 
@@ -40,9 +79,11 @@ The newly opened tab loads twenty buildings. The successful construction has dis
 
 **Regression case:** Use two pages in one isolated browser context. Build and save in A, close stale B, and verify that a new page still loads A's construction. Repeat for autosaving and a new-island reset.
 
-**Until fixed:** Use a single open game tab. Avoid duplicating a game tab while playing.
+**Original workaround:** The September 9 review advised using one open game tab until conflict protection was added.
 
 ### 2. P2 — A second touch can turn a pan into a paid construction
+
+**Resolution:** Corrected with active-pointer ownership and a gesture-wide placement block. The following is the original reproduction.
 
 **Location:** `src/renderer.js`, lines 298–302; related movement/release logic at lines 305–324.
 
@@ -67,6 +108,8 @@ Every `pointerdown` replaces the active pointer and resets its `dragged` flag. M
 
 ### 3. P2 — Modal dialogs allow focus to escape into background controls
 
+**Resolution:** Replaced by a native modal dialog with focus preservation. The following is the original reproduction.
+
 **Location:** `src/main.js`, lines 252–257; dialog/backdrop construction at line 190.
 
 **Source:** [Modal creation and keyboard handling](../src/main.js)
@@ -88,6 +131,8 @@ The keyboard trap wraps only when focus is exactly on the modal's first or last 
 
 ### 4. P3 — Selecting a building removes keyboard focus
 
+**Resolution:** Equivalent controls retain focus after rendering, and the pause shortcut does not steal Space from focused buttons. The following is the original reproduction.
+
 **Location:** `src/main.js`, lines 90–103.
 
 **Source:** [Construction-card rendering and selection](../src/main.js)
@@ -108,7 +153,7 @@ Selecting a building calls `renderCards()`, which replaces every card using `inn
 
 **Regression case:** Focus a card, select it with Space, verify focus remains on that card, then check subsequent Space and Tab behavior without changing the simulation's pause state unexpectedly.
 
-## Verification performed
+## Historical verification — September 9 prototype
 
 All browser checks used isolated Chrome contexts and did not alter the player's existing browser save.
 
@@ -124,10 +169,10 @@ All browser checks used isolated Chrome contexts and did not alter the player's 
 | Multi-touch input probe | Reproduced unintended construction and camera displacement |
 | Modal and construction keyboard probes | Reproduced both focus-handling findings |
 
-## Coverage and limits
+## Historical review coverage and limits
 
 Reviewed simulation accounting, production ordering, food and population behavior, chapter rewards, save validation and writes, construction interactions, camera input, dialogs, keyboard handling, responsive layouts, and the existing tests.
 
 No additional actionable bug was found in core resource accounting or chapter progression. That is bounded by the scenarios reviewed, not a guarantee of correctness. The eighteen existing tests cover useful single-tab paths but omit save concurrency, multi-pointer gestures, and the focus sequences above.
 
-Desktop mouse-and-keyboard play is the primary supported target. Phone layouts, other browser engines, extended memory/performance behavior, and fully keyboard-driven map navigation were not comprehensively validated. Decorative roads, island-wide civic effects, terrain-independent production, fixed seasons, and the absence of a game-over condition are intentional scope choices documented in the [game guide](GAME_GUIDE.md), rather than bugs.
+Desktop mouse-and-keyboard play is the primary supported target. Phone layouts, other browser engines, extended memory/performance behavior, and fully keyboard-driven map navigation were not comprehensively validated. Decorative roads, island-wide civic effects, terrain-independent production, fixed seasons, and the absence of a game-over condition were intentional prototype scope choices documented in the [archived V0 guide](GAME_GUIDE_V0.md), rather than bugs.
