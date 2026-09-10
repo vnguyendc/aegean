@@ -1,4 +1,5 @@
-export const SAVE_KEY = 'aegean-save-v2';
+export const SAVE_KEY = 'aegean-save-v3';
+export const PREVIOUS_SAVE_KEY = 'aegean-save-v2';
 export const LEGACY_SAVE_KEY = 'aegean-save-v1';
 
 export function createSaveStore({ storage, locks = globalThis.navigator?.locks } = {}) {
@@ -21,8 +22,15 @@ export function createSaveStore({ storage, locks = globalThis.navigator?.locks }
       const source = getStorage();
       expectedRaw = source.getItem(SAVE_KEY);
       loaded = true;
-      const raw = expectedRaw ?? source.getItem(LEGACY_SAVE_KEY);
-      legacy = expectedRaw === null && raw !== null;
+      let raw = expectedRaw;
+      if (raw === null) {
+        raw = source.getItem(PREVIOUS_SAVE_KEY);
+        if (raw !== null) legacy = 'v2';
+        else {
+          raw = source.getItem(LEGACY_SAVE_KEY);
+          if (raw !== null) legacy = 'v1';
+        }
+      }
       return { state: raw === null ? null : JSON.parse(raw), legacy };
     } catch (error) {
       loadError = errorMessage(error);

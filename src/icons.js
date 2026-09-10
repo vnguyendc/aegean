@@ -1,4 +1,11 @@
 const paths = {
+  warehouse: '<path d="m2 9 10-6 10 6M4 8v13h16V8M8 21v-9h8v9M8 16h8M3 21h18M10 6h4"/>',
+  logistics: '<circle cx="5" cy="5" r="3"/><circle cx="19" cy="19" r="3"/><path d="M8 5h7a4 4 0 0 1 0 8H9a4 4 0 0 0 0 8h7M17 5l3 3-3 3"/>',
+  dashboard: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 17v-4m5 4V7m5 10v-7M3 19h18"/>',
+  workforce: '<circle cx="8" cy="6" r="3"/><path d="M2 20v-3a6 6 0 0 1 12 0v3M17 5l4 4m-6 4 6-8m-8 16 7-8m-3 8 4-4"/>',
+  route: '<circle cx="5" cy="5" r="2"/><circle cx="19" cy="19" r="2"/><path d="M7 5h9a4 4 0 0 1 0 8H8a3 3 0 0 0 0 6h9M14 16l3 3-3 3"/>',
+  cargo: '<path d="m3 7 9-5 9 5v11l-9 5-9-5V7zm0 0 9 5 9-5M12 12v11M7 5l10 5v5"/>',
+  warning: '<path d="m12 2 10 19H2L12 2zm0 7v5m0 3v1"/>',
   research: '<path d="M3 21h18M5 17h14M6 17V7l6-4 6 4v10M9 8h6m-6 4h6M12 3V1M3 5l2 1m14 0 2-1"/>',
   book: '<path d="M12 5C8 2 3 3 2 4v15c3-2 7-1 10 1 3-2 7-3 10-1V4c-2-1-6-2-10 1zm0 0v15M5 8h4m-4 4h4m6-4h4m-4 4h4"/>',
   flame: '<path d="M13 2c0 6-5 6-3 11-3-1-4-4-4-4-7 11 1 14 6 13 9-1 11-8 7-13-1 3-3 3-3 3 1-5-1-8-3-10zM11 21c-5-3-1-6 1-8 0 3 5 5 2 8"/>',
@@ -82,6 +89,7 @@ export function deitySymbol(id) {
 }
 
 const cardArt = {
+  warehouse: '<path d="m7 46 43-25 44 25-44 22z" fill="#b5ad87"/><path d="m19 31 30-15 30 15v24L49 70 19 55z" fill="#e9ddbb"/><path d="m49 46 30-15v24L49 70z" fill="#bec5a7"/><path d="m14 30 33-24 37 24-34 18z" fill="#bd8455"/><path d="m26 43 16 8v16l-16-8zm31 7 15-8v16l-15 8z" fill="#587b70"/><path d="m67 58 11-6 11 6v9l-11 6-11-6z" fill="#b89662"/><path d="m67 58 11-6 11 6-11 6z" fill="#d5b980"/><path d="m68 59 10 12 10-12" fill="none" stroke="#8b7954"/><path d="M16 49V20l11 5v11l-11-5z" fill="#649b8d" stroke="#947e55"/>',
   fisher: '<path d="m9 45 46-23 36 23-47 21z" fill="#739d92"/><path d="m15 41 45-23 24 14-45 23z" fill="#baa575"/><path d="M23 33V17l19-9 17 10v17L41 46z" fill="#e4dbc0"/><path d="m19 18 20-16 24 14-21 12z" fill="#568c8b"/><path d="M72 42V12l18 7M72 17l14 6-2 18-12-6z" fill="#bfd4b866" stroke="#acba95"/><path d="m58 49 12-5 9 4-10 6z" fill="#aec3b5"/>',
   claypit: '<path d="m7 43 43-25 43 25-44 24z" fill="#b2966e"/><path d="m17 41 33-18 30 18-32 18z" fill="#d0a179"/><path d="m28 42 21-12 18 10-20 12z" fill="#946f54"/><path d="m62 48 13-7 13 7v9l-13 7-13-7z" fill="#bc835b"/><path d="m62 48 13-7 13 7-13 7z" fill="#d8a578"/><path d="m21 45 16-31m-5-2 11 5-5 9-11-4z" fill="#aeb5a0" stroke="#7d7050"/>',
   potter: '<path d="m7 45 43-24 43 24-44 22z" fill="#b4ac82"/><path d="m17 31 22-11 23 12v22L39 66 17 53z" fill="#e5d6b5"/><path d="m12 29 25-21 29 23-25 14z" fill="#bd7854"/><path d="M58 48c-5-29 27-30 27-1l-2 9-20 3z" fill="#c58d61"/><path d="M69 22V5h7v21" fill="#ac7852"/><ellipse cx="73" cy="50" rx="5" ry="7" fill="#594c35"/><g fill="#b66c4b"><ellipse cx="34" cy="56" rx="6" ry="8"/><ellipse cx="49" cy="60" rx="5" ry="7"/></g>',

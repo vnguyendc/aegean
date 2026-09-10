@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSaveStore, LEGACY_SAVE_KEY, SAVE_KEY } from '../src/storage.js';
+import { createSaveStore, LEGACY_SAVE_KEY, PREVIOUS_SAVE_KEY, SAVE_KEY } from '../src/storage.js';
 
 function mockStorage(entries = {}) {
   const values = new Map(Object.entries(entries));
@@ -24,7 +24,7 @@ function mockLocks() {
   };
 }
 
-const campaign = progress => ({ version: 2, progress });
+const campaign = progress => ({ version: 3, progress });
 
 test('a stale second tab cannot overwrite newer progress and must explicitly reload', async () => {
   const storage = mockStorage({ [SAVE_KEY]: JSON.stringify(campaign(1)) });
@@ -121,10 +121,60 @@ test('legacy progress migrates to the new key while preserving the exact old bac
   const legacy = '{ "version": 1, "progress": 7 }';
   const storage = mockStorage({ [LEGACY_SAVE_KEY]: legacy });
   const store = createSaveStore({ storage, locks: null });
-  assert.deepEqual(store.load(), { state: { version: 1, progress: 7 }, legacy: true });
+  assert.deepEqual(store.load(), { state: { version: 1, progress: 7 }, legacy: 'v1' });
   assert.deepEqual(await store.save(campaign(7)), { ok: true });
   assert.equal(storage.getItem(LEGACY_SAVE_KEY), legacy);
   assert.deepEqual(store.load(), { state: campaign(7), legacy: false });
+});
+
+test('v2 migration takes precedence over v1 and preserves both exact backups', async () => {
+  const oldV1 = '{ "version": 1, "progress": 2 }';
+  const oldV2 = '{ "version": 2, "progress": 8 }';
+  const storage = mockStorage({ [LEGACY_SAVE_KEY]: oldV1, [PREVIOUS_SAVE_KEY]: oldV2 });
+  const store = createSaveStore({ storage, locks: null });
+  assert.deepEqual(store.load(), { state: { version: 2, progress: 8 }, legacy: 'v2' });
+  assert.deepEqual(await store.save(campaign(8)), { ok: true });
+  assert.equal(storage.getItem(PREVIOUS_SAVE_KEY), oldV2);
+  assert.equal(storage.getItem(LEGACY_SAVE_KEY), oldV1);
+  assert.deepEqual(store.load(), { state: campaign(8), legacy: false });
+});
+
+test('an existing v3 save is preferred over both older formats', () => {
+  const storage = mockStorage({
+    [SAVE_KEY]: JSON.stringify(campaign(9)),
+    [PREVIOUS_SAVE_KEY]: '{"version":2,"progress":8}',
+    [LEGACY_SAVE_KEY]: '{"version":1,"progress":2}',
+  });
+  const store = createSaveStore({ storage, locks: null });
+  assert.deepEqual(store.load(), { state: campaign(9), legacy: false });
+});
+
+test('a malformed v2 save never silently falls back to v1 or gets overwritten', async () => {
+  const malformed = '{broken-v2';
+  const oldV1 = '{"version":1,"progress":2}';
+  const storage = mockStorage({ [PREVIOUS_SAVE_KEY]: malformed, [LEGACY_SAVE_KEY]: oldV1 });
+  const store = createSaveStore({ storage, locks: null });
+  const result = store.load();
+  assert.equal(result.state, null);
+  assert.equal(result.legacy, 'v2');
+  assert.ok(result.error);
+  assert.equal((await store.save(campaign(0))).ok, false);
+  assert.equal(storage.getItem(SAVE_KEY), null);
+  assert.deepEqual(await store.replace(campaign(0)), { ok: true });
+  assert.equal(storage.getItem(PREVIOUS_SAVE_KEY), malformed);
+  assert.equal(storage.getItem(LEGACY_SAVE_KEY), oldV1);
+});
+
+test('a malformed v3 save blocks fallback to valid v2 progress', async () => {
+  const previous = '{"version":2,"progress":8}';
+  const storage = mockStorage({ [SAVE_KEY]: '', [PREVIOUS_SAVE_KEY]: previous });
+  const store = createSaveStore({ storage, locks: null });
+  const result = store.load();
+  assert.equal(result.legacy, false);
+  assert.ok(result.error);
+  assert.equal((await store.save(campaign(0))).ok, false);
+  assert.equal(storage.getItem(SAVE_KEY), '');
+  assert.equal(storage.getItem(PREVIOUS_SAVE_KEY), previous);
 });
 
 test('malformed new saves are preserved until an explicit replacement without falling back to old progress', async () => {
@@ -153,7 +203,7 @@ test('malformed legacy progress is kept as a backup even after an explicit new c
   const storage = mockStorage({ [LEGACY_SAVE_KEY]: '{broken-legacy' });
   const store = createSaveStore({ storage, locks: null });
   const loaded = store.load();
-  assert.equal(loaded.legacy, true);
+  assert.equal(loaded.legacy, 'v1');
   assert.ok(loaded.error);
   assert.equal((await store.save(campaign(1))).ok, false);
   assert.equal(storage.getItem(SAVE_KEY), null);
@@ -165,7 +215,7 @@ test('conflict detection compares the exact stored snapshot rather than parsed s
   const storage = mockStorage({ [SAVE_KEY]: JSON.stringify(campaign(1)) });
   const store = createSaveStore({ storage, locks: null });
   store.load();
-  const changedRaw = '{ "version": 2, "progress": 1 }';
+  const changedRaw = '{ "version": 3, "progress": 1 }';
   storage.setItem(SAVE_KEY, changedRaw);
   assert.deepEqual(await store.save(campaign(2)), { ok: false, conflict: true });
   assert.equal(storage.getItem(SAVE_KEY), changedRaw);

@@ -1,4 +1,4 @@
-# Aegean · Archipelago Edition
+# Aegean · The Living Economy
 
 An original single-player Ancient Greece city builder for the browser. Choose a ruler, grow a society from Settlers to Aristocrats, research technologies, honor a patron deity, and unite a league of islands through production, colonization, and diplomacy.
 
@@ -16,17 +16,20 @@ Open the URL printed by Vite. `npm run build` creates the static bundle in `dist
 - Four rulers with different civic, military, maritime, and trading perks.
 - Three difficulty levels and reproducible seeded worlds: seven islands, each 32 × 32, 40 × 40, or 48 × 48 tiles.
 - Two rival leagues that expand, gain power, levy weaker empires, and negotiate trade pacts and colony transfers.
-- Twenty-three building types, fifteen resources, regional production bonuses, and timed settling expeditions.
+- Twenty-four building types, fifteen resources, crop fertilities and mineral deposits, and timed settling expeditions.
+- Local inventories, connected warehouses, merchant ships, and automatic two-way routes with cargo reserves.
+- Production and workforce dashboards, citizen-class jobs, operating costs, and workplace pause controls.
+- Road-connected settlements, civic service coverage, multi-tile buildings, and planted farm plots.
 - Three citizen tiers with household upgrades, recurring needs, and distinct architecture.
 - Nine technologies with prerequisites, four patron deities, and three stages of religious development.
 - Eight chapters leading to a great monument and victory, followed by free play.
 - Isometric landscape art, camera controls, local saving, legacy-save migration, and protection against stale-tab saves.
 
-Your owned islands share one inventory. Production runs everywhere you own, while homes and civic services remain local to each island. Roads are decorative and cargo transport is abstracted. Rival competition uses strategic power, economic pressure, and diplomacy; this edition has no tactical battles.
+Physical goods belong to each island; drachmae and knowledge are shared. Production continues across your empire, and automatic shipping connects local economies. Roads connect buildings to the harbor, while agoras, temples, and theaters serve nearby homes. Rival competition uses strategic power, economic pressure, and diplomacy; this edition has no tactical battles.
 
 ## Getting started
 
-Build a third home and a bakery, keep food supplied, and claim chapter rewards. Agoras generate knowledge for the research tree. Open **Civilization** to research technologies, inspect citizen needs, upgrade full households, and choose a patron. Research **Navigation**, build a coastal shipyard, then use **Archipelago** to send settlers to unclaimed shores. Close dialogs and let simulation time advance for expeditions to arrive.
+Build a third home and a bakery beside the harbor road, keep food supplied, and claim chapter rewards. Use **Economy** to check stocks, workers, upkeep, and idle industries; the map coverage button shows connections and civic services. Agoras generate knowledge for the research tree. Open **Civilization** to research technologies, inspect citizen needs, upgrade full households, and choose a patron. Research **Navigation**, build a coastal shipyard, then use **Archipelago** to send settlers to unclaimed shores. Choose the departure island with the necessary local supplies. Close dialogs and let simulation time advance for expeditions to arrive. Then commission a merchant ship in **Shipping** and create a route between your islands. Keep reserves at the source so exports do not starve its industries or people.
 
 | Control | Action |
 | --- | --- |
@@ -39,7 +42,7 @@ Build a third home and a bakery, keep food supplied, and claim chapter rewards. 
 | `M` / Aegean wordmark | Open the archipelago |
 | `1` / `2` / `3` / `4` | Select home / road / woodcutter / farm |
 
-Saves stay in this browser and site origin, including the port. Save manually with the toolbar; actions also save progress and autosave runs every fifteen seconds. A stale tab pauses and asks to load the latest campaign. Starting a new campaign replaces the current v2 save after submitting setup. There is no cloud account or offline progress.
+Saves stay in this browser and site origin, including the port. Save manually with the toolbar; actions also save progress and autosave runs every fifteen seconds. A stale tab pauses and asks to load the latest campaign. Starting a new campaign replaces the current v3 save after submitting setup. There is no cloud account or offline progress.
 
 ## Documentation and checks
 

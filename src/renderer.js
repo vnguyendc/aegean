@@ -1,4 +1,4 @@
-import { getTile, BUILDINGS } from './simulation.js';
+import { getTile, BUILDINGS, getBuildingFootprint as footprintOf, getBuildingAt as findBuildingAt } from './simulation.js';
 
 const TW = 76;
 const TH = 38;
@@ -427,18 +427,38 @@ function industry(ctx, type, x, y) {
   }
 }
 
-function ship(ctx, x, y, scale, time, seed) {
+function warehouse(ctx, x, y) {
+  diamond(ctx, x, y + 3, 32, 16, '#c4b68e');
+  block(ctx, x - 2, y - 3, 25, 12, 27, '#eee4c6', '#ebe0c2', '#b9c1aa');
+  facade(ctx, x - 2, y - 3, 25, 12, 20, 'left', .34, .38, 20, '#677e70');
+  facade(ctx, x - 2, y - 3, 25, 12, 20, 'right', .3, .4, 20, '#4c675f');
+  for (let i = 0; i < 3; i++) facade(ctx, x - 2, y - 3, 25, 12, 24, 'right', .1 + i * .28, .14, 3, '#819987');
+  roof(ctx, x - 2, y - 31, 29, 14, 9, '#b77a50');
+  for (const [px, py] of [[-19, 11], [-12, 15], [15, 10]]) {
+    block(ctx, x + px, y + py, 5, 3, 7, '#c8aa78', '#b99a66', '#8b815a');
+    line(ctx, [[x + px - 4, y + py - 6], [x + px, y + py - 1], [x + px + 4, y + py - 6]], '#786b49', .8);
+  }
+  pot(ctx, x + 25, y + 5, 1.1); pot(ctx, x + 20, y + 10, 1.2);
+  line(ctx, [[x - 27, y + 5], [x - 27, y - 23]], '#89764e', 1.5);
+  polygon(ctx, [[x - 27, y - 23], [x - 18, y - 19], [x - 18, y - 10], [x - 27, y - 14]], '#5b9792');
+}
+
+function ship(ctx, x, y, scale, time, seed, merchant = false) {
   ctx.save(); ctx.translate(x, y + Math.sin(time * .0007 + seed) * 1.3); ctx.scale(scale, scale);
   ellipse(ctx, 7, 8, 34, 8, '#c9ece622');
   line(ctx, [[-43, 10], [-28, 12], [-13, 11]], '#d6f4e955', 1.3);
   polygon(ctx, [[-24, 3], [19, -1], [29, -5], [20, 8], [-10, 12]], '#625347');
   polygon(ctx, [[-24, 3], [5, -5], [29, -5], [18, 2], [-10, 9]], '#c39967');
   line(ctx, [[1, 6], [1, -45]], '#785d46', 1.7);
-  polygon(ctx, [[-1, -42], [-2, -6], [-23, 0]], '#f8f1d9');
+  polygon(ctx, [[-1, -42], [-2, -6], [-23, 0]], merchant ? '#dece9c' : '#f8f1d9');
   polygon(ctx, [[4, -40], [5, -8], [26, -10]], '#e5dfcb');
   line(ctx, [[-1, -42], [-23, 0]], '#fff5de99', 1);
   line(ctx, [[1, -45], [27, -5]], '#a4b6a066', .7);
-  polygon(ctx, [[1, -45], [12, -43], [1, -39]], '#c57953');
+  polygon(ctx, [[1, -45], [12, -43], [1, -39]], merchant ? '#6aa9a0' : '#c57953');
+  if (merchant) {
+    block(ctx, 10, 2, 4, 2, 5, '#d5b57b', '#ad8b59', '#817551');
+    block(ctx, -8, 5, 3, 1.5, 4, '#c9a573', '#ac8155', '#807451');
+  }
   ctx.restore();
 }
 
@@ -451,6 +471,8 @@ export class WorldRenderer {
     this.onHover = onHover;
     this.tool = null;
     this.grid = false;
+    this.coverage = false;
+    this.coverageCache = null;
     this.hovered = null;
     this.camera = { x: 0, y: 0, zoom: 1 };
     this.pointer = null;
@@ -562,6 +584,7 @@ export class WorldRenderer {
     this.terrainCache = null;
     this.sceneCache = null;
     this.gridCache = null;
+    this.coverageCache = null;
     this.hovered = null;
     // A pointer held while changing islands must never place in the new settlement.
     if (this.activePointers.size) this.gestureBlocked = true;
@@ -586,8 +609,8 @@ export class WorldRenderer {
       const buildings = (this.getState()?.buildings || []).filter(b => b.type !== 'road');
       if (buildings.length) {
         this.camera.zoom = Math.min(1.1, Math.max(this.camera.zoom, this.width > 900 ? .85 : .58));
-        const x = buildings.reduce((sum, b) => sum + b.x, 0) / buildings.length;
-        const y = buildings.reduce((sum, b) => sum + b.y, 0) / buildings.length;
+        const x = buildings.reduce((sum, b) => sum + b.x + (footprintOf(b) - 1) / 2, 0) / buildings.length;
+        const y = buildings.reduce((sum, b) => sum + b.y + (footprintOf(b) - 1) / 2, 0) / buildings.length;
         const p = this.worldPoint(x, y);
         this.camera.x -= p.x * this.camera.zoom;
         this.camera.y -= p.y * this.camera.zoom;
@@ -605,6 +628,26 @@ export class WorldRenderer {
 
   setTool(type) { this.tool = type; this.canvas.style.cursor = type ? 'crosshair' : 'grab'; }
   setGrid(visible) { this.grid = visible; }
+  setCoverage(visible) { this.coverage = visible; }
+
+  buildingToScreen(building) {
+    const offset = (footprintOf(building) - 1) / 2;
+    return this.tileToScreen(building.x + offset, building.y + offset);
+  }
+
+  getBuildingAt(x, y) {
+    return findBuildingAt({ buildings: this.getState()?.buildings || [] }, x, y);
+  }
+
+  footprintPoints(building) {
+    const size = footprintOf(building), offset = (size - 1) / 2;
+    const p = this.worldPoint(building.x + offset, building.y + offset);
+    return [[p.x, p.y - TH * size / 2], [p.x + TW * size / 2, p.y], [p.x, p.y + TH * size / 2], [p.x - TW * size / 2, p.y]];
+  }
+
+  drawFootprint(ctx, building, fill, stroke, width = 1.4) {
+    polygon(ctx, this.footprintPoints(building), fill, stroke, width);
+  }
 
   tileToScreen(x, y) {
     const p = this.worldPoint(x, y);
@@ -676,14 +719,19 @@ export class WorldRenderer {
     const canvas = document.createElement('canvas');
     canvas.width = cache.canvas.width; canvas.height = cache.canvas.height;
     const ctx = canvas.getContext('2d');
-    ctx.drawImage(cache.canvas, 0, 0);
     ctx.scale(cache.scale, cache.scale); ctx.translate(cache.width / 2, cache.height / 2);
-    const occupied = new Map(buildings.map(b => [`${b.x},${b.y}`, b]));
+    const occupied = new Map();
+    for (const building of buildings) {
+      const size = footprintOf(building);
+      for (let dx = 0; dx < size; dx++) for (let dy = 0; dy < size; dy++) occupied.set(`${building.x + dx},${building.y + dy}`, building);
+    }
     buildings.filter(b => b.type === 'road').forEach(b => this.drawRoad(ctx, b, occupied));
     for (const { x, y, tile } of this.landTiles) {
       const building = occupied.get(`${x},${y}`);
-      if (building) this.drawBuilding(ctx, building, 0);
-      else this.drawNatural(ctx, x, y, tile.terrain);
+      if (building) {
+        const far = footprintOf(building) - 1;
+        if (x === building.x + far && y === building.y + far) this.drawBuilding(ctx, building, 0);
+      } else this.drawNatural(ctx, x, y, tile.terrain);
     }
     this.sceneCache = { canvas, signature, occupied };
   }
@@ -751,9 +799,32 @@ export class WorldRenderer {
     }
   }
 
+  drawField(ctx, building, time) {
+    const size = footprintOf(building);
+    this.drawFootprint(ctx, building, building.type === 'farm' ? '#bca369' : '#a0a475', '#b5b285', 1.4);
+    for (let sum = 0; sum < size * 2 - 1; sum++) for (let dx = 0; dx < size; dx++) {
+      const dy = sum - dx;
+      if (dy < 0 || dy >= size) continue;
+      const p = this.worldPoint(building.x + dx, building.y + dy);
+      if (building.type === 'farm') farm(ctx, p.x, p.y, time);
+      else if (building.type === 'vineyard') vineyard(ctx, p.x, p.y);
+      else workshop(ctx, 'olive', p.x, p.y);
+    }
+    const front = this.worldPoint(building.x + size - 1, building.y + size - 1);
+    if (building.type === 'farm') house(ctx, front.x, front.y - 3, 1, .62);
+    if (building.type === 'vineyard') { pot(ctx, front.x - 20, front.y + 9, 1.2); pot(ctx, front.x - 13, front.y + 12, 1); }
+  }
+
   drawBuilding(ctx, building, time, ghost = false) {
-    const p = this.worldPoint(building.x, building.y);
     if (building.type === 'road') return;
+    const size = footprintOf(building), offset = (size - 1) / 2;
+    if (size > 1 && ['farm', 'olive', 'vineyard'].includes(building.type)) { this.drawField(ctx, building, time); return; }
+    const center = this.worldPoint(building.x + offset, building.y + offset);
+    if (size > 1) this.drawFootprint(ctx, building, '#c6bd9850', '#c3b99199', .8);
+    ctx.save(); ctx.translate(center.x, center.y);
+    const scale = size === 1 ? 1 : size * .86;
+    ctx.scale(scale, scale);
+    const p = { x: 0, y: 0 };
     if (!ghost) ellipse(ctx, p.x + 12, p.y + 6, 26, 10, '#4255442c');
     switch (building.type) {
       case 'house': residence(ctx, p.x, p.y, building.tier || 1, building.x + building.y); break;
@@ -761,6 +832,7 @@ export class WorldRenderer {
       case 'farm': farm(ctx, p.x, p.y, time); break;
       case 'market': market(ctx, p.x, p.y); break;
       case 'harbor': harbor(ctx, p.x, p.y); break;
+      case 'warehouse': warehouse(ctx, p.x, p.y); break;
       case 'school': school(ctx, p.x, p.y); break;
       case 'theater': theater(ctx, p.x, p.y); break;
       case 'barracks': barracks(ctx, p.x, p.y); break;
@@ -769,22 +841,118 @@ export class WorldRenderer {
       case 'winery': case 'mine': case 'smithy': case 'shipyard': industry(ctx, building.type, p.x, p.y); break;
       default: workshop(ctx, building.type, p.x, p.y);
     }
+    ctx.restore();
   }
 
-  isValidPlacement(state, x, y) {
-    if (!this.tool) return true;
-    if (state.island?.owner && state.island.owner !== 'player') return false;
-    const tile = this.tileAt(x, y);
-    const occupied = (state.buildings || []).find(b => b.x === x && b.y === y);
-    if (this.tool === 'demolish' || this.tool === 'bulldoze') return Boolean(occupied && occupied.type !== 'harbor');
-    if (this.tool === 'harbor') return false;
-    if (occupied || !tile.buildable) return false;
+  getPlacementStatus(state, x, y) {
+    if (!this.tool) return { ok: true, warnings: [] };
+    if (state.island?.owner && state.island.owner !== 'player') return { ok: false, warnings: [] };
+    const occupied = this.getBuildingAt(x, y);
+    if (this.tool === 'demolish' || this.tool === 'bulldoze') return { ok: Boolean(occupied && occupied.type !== 'harbor'), warnings: [] };
+    if (typeof state.placementStatus === 'function') return state.placementStatus(this.tool, x, y);
     const definition = BUILDINGS[this.tool];
-    if (!definition || state.availability?.[this.tool] === false) return false;
-    if (definition.coastal && !tile.coastal) return false;
+    if (!definition || this.tool === 'harbor' || state.availability?.[this.tool] === false) return { ok: false, warnings: [] };
+    const size = definition.size || 1;
+    const tiles = [];
+    for (let dx = 0; dx < size; dx++) for (let dy = 0; dy < size; dy++) {
+      const tile = this.tileAt(x + dx, y + dy);
+      if (!tile.buildable || this.getBuildingAt(x + dx, y + dy)) return { ok: false, warnings: [] };
+      tiles.push(tile);
+    }
+    if (definition.coastal && !tiles[0].coastal) return { ok: false, warnings: [] };
     const terrain = definition.terrain || definition.terrains;
-    if (Array.isArray(terrain) && !terrain.includes(tile.terrain)) return false;
-    return Object.entries(state.buildingCosts?.[this.tool] || definition.cost || {}).every(([resource, cost]) => (state.resources?.[resource] ?? 0) >= cost);
+    if (Array.isArray(terrain) && !terrain.includes(tiles[0].terrain)) return { ok: false, warnings: [] };
+    return { ok: Object.entries(state.buildingCosts?.[this.tool] || definition.cost || {}).every(([resource, cost]) => (state.resources?.[resource] ?? 0) >= cost), warnings: [] };
+  }
+
+  isValidPlacement(state, x, y) { return this.getPlacementStatus(state, x, y).ok; }
+
+  prepareCoverage(coverage) {
+    if (this.coverageCache?.data === coverage) return this.coverageCache;
+    const services = new Map();
+    const colors = { market: '#d1b85c', temple: '#b6a0d6', theater: '#d79072', school: '#85b7c3' };
+    for (const cell of coverage.serviceCoverage || []) {
+      if (!this.tileAt(cell.x, cell.y).buildable) continue;
+      const service = cell.service || 'market';
+      if (!services.has(service)) services.set(service, { path: new Path2D(), color: colors[service] || '#85b7c3' });
+      const path = services.get(service).path, p = this.worldPoint(cell.x, cell.y);
+      path.moveTo(p.x, p.y - TH / 2); path.lineTo(p.x + TW / 2, p.y);
+      path.lineTo(p.x, p.y + TH / 2); path.lineTo(p.x - TW / 2, p.y); path.closePath();
+    }
+    const roadKeys = new Set((coverage.connectedRoads || []).map(cell => `${cell.x},${cell.y}`));
+    const roads = new Path2D();
+    for (const cell of coverage.connectedRoads || []) {
+      const p = this.worldPoint(cell.x, cell.y);
+      roads.moveTo(p.x - 2, p.y); roads.lineTo(p.x + 2, p.y);
+      for (const [dx, dy] of [[1, 0], [0, 1]]) if (roadKeys.has(`${cell.x + dx},${cell.y + dy}`)) {
+        const next = this.worldPoint(cell.x + dx, cell.y + dy);
+        roads.moveTo(p.x, p.y); roads.lineTo(next.x, next.y);
+      }
+    }
+    this.coverageCache = { data: coverage, services, roads, roadKeys,
+      connected: new Set(coverage.connectedBuildingIds || []), disconnected: new Set(coverage.disconnectedBuildingIds || []) };
+    return this.coverageCache;
+  }
+
+  drawCoverageGround(ctx, coverage) {
+    const cache = this.prepareCoverage(coverage);
+    ctx.save(); ctx.globalAlpha = .24;
+    for (const { path, color } of cache.services.values()) { ctx.fillStyle = color; ctx.fill(path); }
+    ctx.globalAlpha = .48; ctx.lineWidth = .7;
+    for (const { path, color } of cache.services.values()) { ctx.strokeStyle = color; ctx.stroke(path); }
+    ctx.restore();
+  }
+
+  drawCoverageStatus(ctx, coverage, buildings) {
+    const cache = this.prepareCoverage(coverage);
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineWidth = 3 / this.camera.zoom;
+    ctx.strokeStyle = '#9cddc6'; ctx.stroke(cache.roads);
+    for (const building of buildings) {
+      if (building.type === 'road') {
+        if (!cache.roadKeys.has(`${building.x},${building.y}`)) {
+          const p = this.worldPoint(building.x, building.y);
+          ellipse(ctx, p.x, p.y, 2.3 / this.camera.zoom, 1.5 / this.camera.zoom, '#d8a06e');
+        }
+        continue;
+      }
+      if (cache.connected.has(building.id)) this.drawFootprint(ctx, building, null, '#8cceb688', 1 / this.camera.zoom);
+      if (cache.disconnected.has(building.id)) {
+        this.drawFootprint(ctx, building, '#c9894312', '#e4ad6e', 1.3 / this.camera.zoom);
+        const [px, py] = this.footprintPoints(building)[2];
+        ctx.save(); ctx.translate(px, py + 5 / this.camera.zoom); ctx.scale(1 / this.camera.zoom, 1 / this.camera.zoom);
+        polygon(ctx, [[0, -9], [7, 3], [-7, 3]], '#efc781', '#725c43', .8);
+        line(ctx, [[0, -5], [0, -1]], '#765d3e', 1.5); ellipse(ctx, 0, 1, .8, .8, '#765d3e');
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+
+  drawMerchantShips(ctx, voyages, time) {
+    const visible = voyages.filter(voyage => voyage.destinationId && voyage.remaining > 0 && (voyage.islandId === this.island.id || voyage.destinationId === this.island.id)).slice(0, 4);
+    if (!visible.length) return;
+    const harbor = (this.getState()?.buildings || []).find(building => building.type === 'harbor');
+    if (!harbor) return;
+    const laneKey = `${this.islandKey}:${harbor.x},${harbor.y}`;
+    if (this.harborLane?.key !== laneKey) {
+      let best = null;
+      for (const [dx, dy] of [[-1, 0], [0, 1], [1, 0], [0, -1]]) {
+        let length = 0;
+        while (length < 6 && this.tileAt(harbor.x + dx * (length + 1), harbor.y + dy * (length + 1)).terrain === 'water') length++;
+        if (length && (!best || length > best.length)) best = { dx, dy, length };
+      }
+      if (!best) return;
+      this.harborLane = { key: laneKey, near: this.worldPoint(harbor.x + best.dx, harbor.y + best.dy),
+        far: this.worldPoint(harbor.x + best.dx * best.length, harbor.y + best.dy * best.length) };
+    }
+    visible.forEach((voyage, index) => {
+      const { near, far } = this.harborLane;
+      const progress = Math.max(0, Math.min(1, 1 - voyage.remaining / (voyage.duration || 1)));
+      const distance = voyage.destinationId === this.island.id ? 1 - progress : progress;
+      const x = near.x + (far.x - near.x) * distance + index * 9;
+      const y = near.y + (far.y - near.y) * distance + 10 + index * 5;
+      ship(ctx, x, y, .78, time, voyage.id || index, true);
+    });
   }
 
   render(time = 0) {
@@ -792,13 +960,16 @@ export class WorldRenderer {
     const state = this.getState() || {}, buildings = state.buildings || [];
     this.syncIsland(state);
     if (!this.terrainCache) this.buildTerrain();
-    const signature = buildings.map(b => `${b.id}:${b.type}:${b.x}:${b.y}:${b.tier || 1}`).join('|');
+    const signature = buildings.map(b => `${b.id}:${b.type}:${b.x}:${b.y}:${b.tier || 1}:${footprintOf(b)}`).join('|');
     if (!this.sceneCache || this.sceneCache.signature !== signature) this.buildScene(buildings, signature);
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     this.drawOcean(ctx, time);
     ctx.save(); ctx.translate(this.camera.x, this.camera.y); ctx.scale(this.camera.zoom, this.camera.zoom);
     const cache = this.terrainCache;
+    ctx.drawImage(cache.canvas, -cache.width / 2, -cache.height / 2, cache.width, cache.height);
+    if (this.coverage && state.coverage) this.drawCoverageGround(ctx, state.coverage);
     ctx.drawImage(this.sceneCache.canvas, -cache.width / 2, -cache.height / 2, cache.width, cache.height);
+    if (this.coverage && state.coverage) this.drawCoverageStatus(ctx, state.coverage, buildings);
     if (this.grid || this.tool) {
       if (!this.gridCache) this.buildGrid();
       ctx.save(); ctx.globalAlpha = this.grid ? .8 : .32;
@@ -808,23 +979,28 @@ export class WorldRenderer {
     const selected = state.selectedBuildingId || state.selectedId;
     const highlighted = buildings.find(b => b.id === selected);
     if (highlighted) {
-      const p = this.worldPoint(highlighted.x, highlighted.y);
-      diamond(ctx, p.x, p.y, 36, 18, '#f8e3a822', '#f5e7b9bb', 1.4);
+      this.drawFootprint(ctx, highlighted, '#f8e3a822', '#f5e7b9dd', 1.7);
       this.drawBuilding(ctx, highlighted, time);
     }
-    if (this.hovered && this.tileAt(this.hovered.x, this.hovered.y).terrain !== 'water') {
-      const { x, y } = this.hovered, p = this.worldPoint(x, y);
+    if (this.hovered) {
+      const { x, y } = this.hovered;
+      const target = this.sceneCache.occupied.get(`${x},${y}`);
       if (this.tool) {
-        const valid = this.isValidPlacement(state, x, y);
-        diamond(ctx, p.x, p.y, 36, 18, valid ? '#edce762b' : '#ce635834', valid ? '#f6dfa4' : '#efa998', 1.9);
-        if (valid && this.tool !== 'demolish' && this.tool !== 'bulldoze') {
+        const status = this.getPlacementStatus(state, x, y);
+        const warning = status.ok && status.warnings?.length;
+        const demolition = this.tool === 'demolish' || this.tool === 'bulldoze';
+        const preview = demolition && target ? target : { x, y, type: this.tool, footprint: BUILDINGS[this.tool]?.size || 1 };
+        const color = !status.ok ? '#efa998' : warning ? '#e6bd70' : '#f6dfa4';
+        this.drawFootprint(ctx, preview, !status.ok ? '#ce635834' : warning ? '#e4a53e24' : '#edce762b', color, 1.9);
+        if (status.ok && !demolition) {
           ctx.save(); ctx.globalAlpha = .68;
-          if (this.tool === 'road') diamond(ctx, p.x, p.y, 16, 8, '#ead7a3');
-          else this.drawBuilding(ctx, { type: this.tool, x, y }, time, true);
+          if (this.tool === 'road') { const p = this.worldPoint(x, y); diamond(ctx, p.x, p.y, 16, 8, '#ead7a3'); }
+          else this.drawBuilding(ctx, preview, time, true);
           ctx.restore();
         }
-      } else diamond(ctx, p.x, p.y, 36, 18, '#f8e3a811', '#f5e7b977', 1.1);
+      } else if (target || this.tileAt(x, y).terrain !== 'water') this.drawFootprint(ctx, target || { x, y, footprint: 1 }, '#f8e3a811', '#f5e7b977', 1.1);
     }
+    this.drawMerchantShips(ctx, state.voyages || [], time);
     for (const [fx, fy, scale, seed] of [[.12, .75, .82, 2], [.88, .29, .68, 7], [.12, .12, .48, 12]]) {
       const x = Math.floor(fx * this.size), y = Math.floor(fy * this.size);
       if (this.tileAt(x, y).terrain !== 'water') continue;
@@ -869,8 +1045,8 @@ export class WorldRenderer {
       diamond(ctx, p.x, p.y, TW / 2 + 1, TH / 2 + 1, t.terrain === 'sand' ? '#c7bd92' : t.terrain === 'forest' ? '#658d69' : t.terrain === 'rock' ? '#a3b2a3' : '#9dae7d');
     }
     (this.getState()?.buildings || []).forEach(b => {
-      const p = this.worldPoint(b.x, b.y);
-      diamond(ctx, p.x, p.y - 5, b.type === 'road' ? 14 : 25, b.type === 'road' ? 7 : 12, b.type === 'road' ? '#e3d4ae' : '#f6e7c5');
+      const size = footprintOf(b), offset = (size - 1) / 2, p = this.worldPoint(b.x + offset, b.y + offset);
+      diamond(ctx, p.x, p.y - 5, b.type === 'road' ? 14 : 30 * size, b.type === 'road' ? 7 : 15 * size, b.type === 'road' ? '#e3d4ae' : '#f6e7c5');
     });
     ctx.restore();
     const viewW = this.width / this.camera.zoom * scale, viewH = this.height / this.camera.zoom * scale;
@@ -886,6 +1062,7 @@ export class WorldRenderer {
     this.terrainCache = null;
     this.sceneCache = null;
     this.gridCache = null;
+    this.coverageCache = null;
     this.activePointers.clear();
   }
 }

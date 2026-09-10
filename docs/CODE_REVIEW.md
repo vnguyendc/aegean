@@ -1,14 +1,47 @@
 # Aegean code and bug review
 
+## Living Economy review — September 10, 2026
+
+The v3 expansion adds local inventories, automatic merchant routes, warehouses, class-based workforce and upkeep, crop/deposit restrictions, larger footprints, and road-connected civic services. Reviews and browser fixtures run in isolated contexts; the player’s existing save is not used for testing.
+
+### Corrections found during implementation
+
+- **Unstaffed theater still supplied services:** A connected theater with zero Citizen workers was marked idle but still satisfied household needs and colored the coverage overlay. Service eligibility now checks staffing, so an unstaffed theater does not provide coverage or satisfy promotion needs.
+- **Paused military and culture buildings retained benefits:** Power and influence counted all structures regardless of road connection or pause state. Contributions now require access and active operation, with staffed structures weighted by their available workers.
+- **Low-treasury rate preview overstated coin loss:** The ledger subtracted nominal upkeep even when the treasury could pay only part of it. Actual net change and consumption now use paid upkeep; the local balance separately shows taxes against the full operating cost. Shared currency rates in the header include the whole empire.
+- **Cargo waiting at a full port disappeared from arrivals:** Arrival clears the ship’s destination, but cargo can remain aboard. The arrival list and route status now explicitly include docked ships waiting for warehouse space.
+- **Empty stores concealed unmet demand:** Actual consumption becomes zero during a shortage. The dashboard now also shows missing industry inputs and unmet food rations, so a zero consumption value cannot be mistaken for adequate supply.
+- **Geographic and footprint rules invalidated old cities:** v1/v2 migration preserves one-tile buildings and established access, including old production sites. Physical stock is transferred into local inventories and colony cargo without duplication, and over-capacity stock is retained.
+
+- **Shipping drafts were reset by unrelated actions:** Changing the ship-construction port or commissioning a ship rebuilt the route form with defaults. Rerenders now preserve draft orders; successful route saves, cancellations, and deliberate edit switches clear them.
+- **Rival transfers hid the supply source:** Acquisition used local tools but only neutral-island expeditions exposed a departure selector. Rival transfers now also let the player choose the paying warehouse.
+- **Foreign-island banner dropped keyboard focus:** The HUD rebuilt an unchanged chart-navigation button each refresh. The banner now keeps the existing control while ownership is unchanged, preserving focus and Space activation.
+
+- **Chapter rewards could be stranded on foreign shores:** Claiming a material reward while surveying a neutral or rival island placed goods in that island’s inventory, invalidating neutral saves. Rewards now use the active owned island or fall back to the capital.
+
+### Verification
+
+**104 unique unit/campaign tests and 38 browser scenarios passed.** The full `npm test` run passed 103 tests: 48 earned campaigns, 37 focused simulation/economy cases, and 18 storage cases. After the final reward-destination correction, all 38 focused cases passed, including its added neutral/rival regression. The full browser suite passed 38 scenarios in 28.9 seconds; the chapter-claim browser case passed again after that final correction. The production build and `git diff --check` also passed on the final source.
+
+All 48 ruler × difficulty × patron combinations reached all eight chapters with paid construction and roads, local supplies, a real Delos-to-Naxos grape shipment, three Aristocrat homes, three owned islands, faith rank III, and a valid final save. Scripted victories took 1,840–5,680 simulated seconds; this excludes human planning and is a reachability check, not an estimate of typical play time.
+
+Independent engine probes conserved 345 timber through partial unloading at a full warehouse, a route endpoint edit, and a pause. A 180-second advance matched 180 one-second advances for ships, inventories, and treasury. A scan of 840 island maps (40 seeds × three sizes × seven islands) found valid 2 × 2 coastal and required mineral sites on every applicable island.
+
+Renderer checks cover full-footprint selection and demolition, preview invalidation, cached road/service overlays, all supported map sizes, and the existing multi-touch regression. Desktop visual checks covered the Economy, Shipping, and expanded Archipelago dialogs at 1280 × 800. A 1600 × 1000 check loaded an earned 234-resident, three-island victory save and inspected its merchant route editor, completed city, and coverage overlay without console errors.
+
+The city remains an abstract simulation: workers are island-wide class pools, ship travel has fixed durations, and civic services use coverage radii. These checks establish specific behavior and reachable progression, not perfect balance or an absence of all bugs.
+
+---
+
 **Original review:** September 9, 2026, revision `820f43c` — the single-island prototype.
 
-**Resolution update:** September 10, 2026 — Archipelago Edition working tree.
+**Historical resolution update:** September 10, 2026 — Archipelago Edition (`ec17835`).
 
-**Current status:** All four original findings have corrections in the current source. The full 25-test browser suite, 91 unit tests, and production build pass, including the additional campaign-replacement save-race, unlock-label, and inspector-focus regressions.
+**Archipelago baseline status:** All four original findings have corrections in the current source. The full 25-test browser suite, 91 unit tests, and production build pass, including the additional campaign-replacement save-race, unlock-label, and inspector-focus regressions.
 
 The original reproduction evidence is preserved below as historical context. Its source line numbers, resource totals, island coordinates, and eighteen-test count refer to the September 9 prototype, not the expanded campaign.
 
-## Current corrections and verification
+## Original finding corrections and Archipelago verification
 
 | Original finding | Implemented correction | Current evidence |
 | --- | --- | --- |
@@ -17,7 +50,7 @@ The original reproduction evidence is preserved below as historical context. Its
 | P2 — Focus escapes dialogs | [Native modal dialog](../src/main.js) uses `showModal()` so the background is inert, with explicit Tab handling and focus restoration. | Native-dialog focus regression passes in the browser suite. |
 | P3 — Card selection loses focus | [Focus preservation](../src/main.js) restores the equivalent control after rendering; the global Space shortcut does not intercept focused buttons. | Keyboard construction focus and button-Space regression passes. |
 
-### Expanded-game checks
+### Historical Archipelago checks
 
 | Check | Result at this documentation update |
 | --- | --- |
