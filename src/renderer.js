@@ -725,7 +725,7 @@ export class WorldRenderer {
       const size = footprintOf(building);
       for (let dx = 0; dx < size; dx++) for (let dy = 0; dy < size; dy++) occupied.set(`${building.x + dx},${building.y + dy}`, building);
     }
-    buildings.filter(b => b.type === 'road').forEach(b => this.drawRoad(ctx, b, occupied));
+    buildings.filter(b => b.type === 'road').forEach(b => this.drawRoad(ctx, b));
     for (const { x, y, tile } of this.landTiles) {
       const building = occupied.get(`${x},${y}`);
       if (building) {
@@ -760,18 +760,18 @@ export class WorldRenderer {
     ctx.restore();
   }
 
-  drawRoad(ctx, building, occupied) {
+  drawRoad(ctx, building) {
     const p = this.worldPoint(building.x, building.y);
-    const connected = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => occupied.has(`${building.x + dx},${building.y + dy}`));
-    ctx.lineCap = 'round';
-    if (!connected.length) diamond(ctx, p.x, p.y, 16, 8, '#d8cbaa');
-    for (const [dx, dy] of connected) {
-      const other = this.worldPoint(building.x + dx, building.y + dy);
-      line(ctx, [[p.x, p.y], [(p.x + other.x) / 2, (p.y + other.y) / 2]], '#a49d7d50', 15);
-      line(ctx, [[p.x, p.y], [(p.x + other.x) / 2, (p.y + other.y) / 2]], '#ded0ac', 12);
-      line(ctx, [[p.x, p.y - 1], [(p.x + other.x) / 2, (p.y + other.y) / 2 - 1]], '#efe0bc70', 2.5);
+    const point = (u, v) => [p.x + (u - v) * TW / 2, p.y + (u + v - 1) * TH / 2];
+    // Matching edge color closes antialiasing gaps without dark seams.
+    diamond(ctx, p.x, p.y, TW / 2, TH / 2, '#ded0ac', '#ded0ac', .7);
+    polygon(ctx, [point(0, 0), point(.65, 0), point(.65, 1 / 3), point(0, 1 / 3)], '#f0e3c344');
+    polygon(ctx, [point(.35, 2 / 3), point(1, 2 / 3), point(1, 1), point(.35, 1)], '#b9aa8922');
+    for (const v of [1 / 3, 2 / 3]) line(ctx, [point(0, v), point(1, v)], '#b5a17e55', .65);
+    for (let row = 0; row < 3; row++) {
+      const u = (building.x + building.y + row) % 2 ? .35 : .65;
+      line(ctx, [point(u, row / 3), point(u, (row + 1) / 3)], '#b5a17e55', .65);
     }
-    ctx.lineCap = 'butt';
   }
 
   drawNatural(ctx, x, y, terrain) {
@@ -994,7 +994,7 @@ export class WorldRenderer {
         this.drawFootprint(ctx, preview, !status.ok ? '#ce635834' : warning ? '#e4a53e24' : '#edce762b', color, 1.9);
         if (status.ok && !demolition) {
           ctx.save(); ctx.globalAlpha = .68;
-          if (this.tool === 'road') { const p = this.worldPoint(x, y); diamond(ctx, p.x, p.y, 16, 8, '#ead7a3'); }
+          if (this.tool === 'road') this.drawRoad(ctx, preview);
           else this.drawBuilding(ctx, preview, time, true);
           ctx.restore();
         }
@@ -1046,7 +1046,7 @@ export class WorldRenderer {
     }
     (this.getState()?.buildings || []).forEach(b => {
       const size = footprintOf(b), offset = (size - 1) / 2, p = this.worldPoint(b.x + offset, b.y + offset);
-      diamond(ctx, p.x, p.y - 5, b.type === 'road' ? 14 : 30 * size, b.type === 'road' ? 7 : 15 * size, b.type === 'road' ? '#e3d4ae' : '#f6e7c5');
+      diamond(ctx, p.x, p.y - (b.type === 'road' ? 0 : 5), b.type === 'road' ? TW / 2 : 30 * size, b.type === 'road' ? TH / 2 : 15 * size, b.type === 'road' ? '#e3d4ae' : '#f6e7c5');
     });
     ctx.restore();
     const viewW = this.width / this.camera.zoom * scale, viewH = this.height / this.camera.zoom * scale;
